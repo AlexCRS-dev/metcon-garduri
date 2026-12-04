@@ -6,7 +6,7 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
 import { firebaseConfig } from "./firebase-config.js";
 
 const CHUNK = 900000;
-let db, auth, user = null, unsub = null, ready = false, sent = {}, state = "off", pushT = null, lastErr = "", lastOk = null, firstT = null;
+let db, auth, user = null, unsub = null, ready = false, state = "off", pushT = null, lastErr = "", lastOk = null, firstT = null;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -54,7 +54,7 @@ function openDlg() {
     body.innerHTML = `<h3>Cont și sincronizare</h3><p>Conectat ca <b>${esc(user.email)}</b>.<br>Stare: <b>${esc(st)}</b>${lastOk ? ` · ultima sincronizare ${lastOk.toLocaleTimeString("ro-RO")}` : ""}</p>${lastErr ? `<div class="warn">${esc(lastErr)}</div>` : ""}<p>Proiectele, clienții, catalogul, setările și galeria de modele se sincronizează automat pe toate dispozitivele tale.</p>
       <div class="bar"><button id="syNow" class="pri">Sincronizează acum</button><button id="syOut" class="del">Deconectare</button></div><p class="note" id="syMsg"></p>`;
     $("dlg").showModal();
-    $("syNow").onclick = async () => { sent = {}; await pushNow(true); $("syMsg").textContent = "Gata."; };
+    $("syNow").onclick = async () => { await pushNow(); $("syMsg").textContent = lastErr || "Gata."; };
     $("syOut").onclick = async () => { await signOut(auth); $("dlg").close(); };
     return;
   }
@@ -72,16 +72,74 @@ function openDlg() {
 const docsCol = () => collection(db, "users", user.uid, "docs");
 const fileRef = id => doc(db, "users", user.uid, "files", id);
 
-async function pushNow(force) {
-  if (!user || !ready) return;
-  const ST = window.MC_APP.state, cur = toDocs(ST), now = Date.now();
-  let batch = writeBatch(db), n = 0, any = false;
-  const flush = async () => { if (n) { await batch.commit(); batch = writeBatch(db); n = 0; } };
-  for (const k in cur) if (force || sent[k] !== cur[k]) { batch.set(doc(docsCol(), k), { data: cur[k], updatedAt: now, deleted: false }); sent[k] = cur[k]; n++; any = true; if (n >= 400) await flush(); }
-  for (const k in sent) if (!(k in cur)) { batch.set(doc(docsCol(), k), { data: "", updatedAt: now, deleted: true }); delete sent[k]; n++; any = true; }
-  if (any) { setState(navigator.onLine ? "sync" : "offline"); try { await flush(); setState(navigator.onLine ? "ok" : "offline"); } catch (e) { console.error(e); setState("err", errText(e)); } }
+// ---------- îmbinare a două modificări simultane (pe câmpuri și pe elemente) ----------
+const J = JSON.stringify, isObj = o => o && typeof o === "object" && !Array.isArray(o);
+export function merge3(b, l, r) {
+  if (J(l) === J(r)) return l;
+  if (J(l) === J(b)) return r;
+  if (J(r) === J(b)) return l;
+  if (isObj(l) && isObj(r)) {
+    const o = {}, bb = isObj(b) ? b : {};
+    for (const k of new Set([...Object.keys(l), ...Object.keys(r)])) {
+      if (!(k in l) && k in bb && J(bb[k]) === J(r[k])) continue;   // șters local
+      if (!(k in r) && k in bb && J(bb[k]) === J(l[k])) continue;   // șters la distanță
+      o[k] = merge3(bb[k], k in l ? l[k] : r[k], k in r ? r[k] : l[k]);
+    }
+    return o;
+  }
+  const byId = a => Array.isArray(a) && a.every(x => isObj(x) && x.id);
+  if (byId(l) && byId(r)) {
+    const B = new Map((Array.isArray(b) ? b : []).filter(x => x && x.id).map(x => [x.id, x])), L = new Map(l.map(x => [x.id, x])), R = new Map(r.map(x => [x.id, x]));
+    const ids = [...l.map(x => x.id), ...r.map(x => x.id).filter(id => !L.has(id))], out = [];
+    for (const id of ids) {
+      if (!L.has(id) && B.has(id)) continue;            // șters local
+      if (!R.has(id) && B.has(id) && J(B.get(id)) === J(L.get(id))) continue;   // șters la distanță
+      out.push(L.has(id) && R.has(id) ? merge3(B.get(id), L.get(id), R.get(id)) : (L.get(id) || R.get(id)));
+    }
+    return out;
+  }
+  return r;   // valori simple modificate pe ambele părți: câștigă cea mai nouă
 }
-function push() { clearTimeout(pushT); pushT = setTimeout(() => pushNow(false), 800); }
+
+// ---------- motorul de sincronizare ----------
+// known[k] = JSON-ul versiunii pe care o are dispozitivul; rev[k] = ora (ms) a acelei versiuni;
+// dirty[k] = ora modificării locale încă netrimise. O versiune primită se aplică doar dacă e mai nouă.
+const DEV = (() => { try { let d = localStorage.getItem("mc-device"); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem("mc-device", d); } return d; } catch (e) { return "dev" + Date.now(); } })();
+let known = {}, rev = {}, dirty = {}, metaKey = null;
+const loadMeta = () => { try { const m = JSON.parse(localStorage.getItem(metaKey) || "null"); if (m) { known = m.known || {}; rev = m.rev || {}; return true; } } catch (e) {} known = {}; rev = {}; return false; };
+let metaT; const saveMeta = () => { clearTimeout(metaT); metaT = setTimeout(() => { try { localStorage.setItem(metaKey, JSON.stringify({ known, rev })); } catch (e) {} }, 300); };
+
+function markDirty() {
+  const cur = toDocs(window.MC_APP.state), now = Date.now();
+  for (const k in cur) if (cur[k] !== known[k] && !dirty[k]) dirty[k] = now;
+  for (const k in known) if (!(k in cur) && !dirty[k]) dirty[k] = now;
+  return cur;
+}
+let pushing = false, again = false;
+async function pushNow() {
+  if (!user || !ready) return;
+  if (pushing) { again = true; return; }
+  pushing = true;
+  try {
+    const cur = markDirty(), keys = Object.keys(dirty);
+    if (keys.length) {
+      setState(navigator.onLine ? "sync" : "offline");
+      for (let i = 0; i < keys.length; i += 400) {
+        const batch = writeBatch(db), part = keys.slice(i, i + 400), stamp = {};
+        for (const k of part) { const t = dirty[k], del = !(k in cur); stamp[k] = [t, del ? null : cur[k]]; batch.set(doc(docsCol(), k), { data: del ? "" : cur[k], updatedAt: t, deleted: del, device: DEV }); }
+        await batch.commit();
+        for (const k of part) { const [t, v] = stamp[k]; if (dirty[k] === t) delete dirty[k]; if (v === null) delete known[k]; else known[k] = v; rev[k] = t; }
+      }
+      saveMeta();
+    }
+    setState(navigator.onLine ? "ok" : "offline");
+  } catch (e) { console.error(e); setState("err", errText(e)); }
+  pushing = false;
+  if (again) { again = false; pushNow(); }
+}
+function push() { if (!user || !ready) return; markDirty(); clearTimeout(pushT); pushT = setTimeout(pushNow, 250); }
+window.addEventListener("beforeunload", () => { if (Object.keys(dirty).length) pushNow(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) pushNow(); });
 
 async function pushFile(id, rec) {
   if (!user) return;
@@ -100,31 +158,87 @@ async function fetchFile(id) {
   } catch (e) { console.error("fetchFile", e); return null; }
 }
 
+// întrebare la prima conectare a unui dispozitiv care are date ce nu sunt în cloud
+function askLocalOnly(list) {
+  return new Promise(res => {
+    const body = $("dlgBody"), d = $("dlg");
+    body.innerHTML = `<h3>Date doar pe acest dispozitiv</h3><p>În cont există deja date. Pe acest dispozitiv mai sunt <b>${list.length}</b> elemente care nu sunt în cloud:</p>
+      <ul>${list.slice(0, 12).map(x => `<li>${esc(x)}</li>`).join("")}${list.length > 12 ? `<li>… și încă ${list.length - 12}</li>` : ""}</ul>
+      <div class="bar"><button class="pri" id="syKeep">Le urc și pe ele în cont</button><button id="syDrop">Nu, păstrez doar ce e în cont</button></div>`;
+    if (!d.open) d.showModal();
+    $("syKeep").onclick = () => { d.close(); res(true); };
+    $("syDrop").onclick = () => { d.close(); res(false); };
+  });
+}
+const label = (k, j) => { try { const o = JSON.parse(j); return k.startsWith("p_") ? `Proiect ${o.nr} – ${o.clientName || "fără client"}` : k.startsWith("c_") ? `Client ${o.name}` : k.startsWith("m_") ? `Model ${o.name}` : k; } catch (e) { return k; } };
+
 async function start() {
-  // prima conectare: ce e în cloud câștigă; ce există doar local se urcă
-  ready = false; setState("sync");
+  ready = false; setState("sync"); dirty = {};
+  metaKey = "mc-sync-" + user.uid;
+  const hadMeta = loadMeta();
+  if (hadMeta) markDirty();   // modificări făcute offline de la ultima sesiune
   let first = true;
   clearTimeout(firstT); firstT = setTimeout(() => { if (first) setState("err", "Baza de date nu răspunde de 25 de secunde. Verifică internetul și, în Firebase, că Firestore Database este creată și are regulile publicate."); }, 25000);
   unsub = onSnapshot(docsCol(), { includeMetadataChanges: false }, async snap => {
-    const changes = snap.docChanges().filter(c => !c.doc.metadata.hasPendingWrites);
-    const remote = {};
-    for (const c of changes) { const v = c.doc.data(); remote[c.doc.id] = v; }
-    const keys = Object.keys(remote).filter(k => remote[k].deleted ? k in sent || first : sent[k] !== remote[k].data);
-    if (keys.length) await window.MC_APP.applyRemote(ST => { for (const k of keys) { const v = remote[k]; applyDoc(ST, k, v.deleted ? null : JSON.parse(v.data), v.deleted); if (v.deleted) delete sent[k]; else sent[k] = v.data; } });
+    const apply = [];
+    for (const c of snap.docChanges()) {
+      if (c.doc.metadata.hasPendingWrites) continue;
+      const k = c.doc.id, v = c.doc.data(); if (!v) continue;
+      const t = v.updatedAt || 0;
+      if (v.device === DEV && t <= (rev[k] || 0)) continue;   // propria mea scriere
+      if (t <= (rev[k] || 0)) continue;                       // am deja o versiune la fel de nouă
+      if (!v.deleted && known[k] === v.data) { rev[k] = t; continue; }
+      apply.push([k, v]);
+    }
     if (first) {
-      first = false; ready = true; clearTimeout(firstT);
-      // urcă ce există doar local (inclusiv fișierele)
-      await pushNow(false);
+      first = false; clearTimeout(firstT);
+      const remoteKeys = new Set(snap.docs.map(d => d.id));
+      const cur = toDocs(window.MC_APP.state);
+      // pe un dispozitiv nou: ce e doar local (și nu e setare/catalog) – întreb
+      let localOnly = Object.keys(cur).filter(k => !remoteKeys.has(k) && !(k in known));
+      if (remoteKeys.size && !hadMeta) {
+        localOnly = localOnly.filter(k => k !== "settings" && k !== "catalog" && !k.startsWith("m_lib-"));
+        // clienți cu același nume ca în cont = aceiași clienți
+        const remoteClientNames = new Set(snap.docs.filter(d => d.id.startsWith("c_") && !d.data().deleted).map(d => { try { return JSON.parse(d.data().data).name; } catch (e) { return ""; } }));
+        const dupCl = localOnly.filter(k => k.startsWith("c_") && remoteClientNames.has(JSON.parse(cur[k]).name));
+        const ask = localOnly.filter(k => !dupCl.includes(k));
+        const keep = ask.length ? await askLocalOnly(ask.map(k => label(k, cur[k]))) : false;
+        const drop = new Set([...dupCl, ...(keep ? [] : ask)]);
+        if (drop.size) await window.MC_APP.applyRemote(ST => { for (const k of drop) applyDoc(ST, k, null, true); });
+        // setările și catalogul vin din cont
+        for (const k of ["settings", "catalog"]) if (remoteKeys.has(k)) { delete rev[k]; }
+      }
+    }
+    if (apply.length) {
+      const cur = toDocs(window.MC_APP.state); let remerge = false;
+      await window.MC_APP.applyRemote(ST => {
+        for (const [k, v] of apply) {
+          const local = cur[k], localChanged = dirty[k] || (local !== undefined && known[k] !== undefined && local !== known[k]);
+          if (v.deleted) { if (localChanged && local !== undefined) { remerge = true; dirty[k] = Date.now(); } else { applyDoc(ST, k, null, true); delete known[k]; delete dirty[k]; } }
+          else if (localChanged && local !== undefined) {
+            // am modificări nesalvate în cloud la același document: le îmbin cu cele primite
+            const m = merge3(known[k] ? JSON.parse(known[k]) : undefined, JSON.parse(local), JSON.parse(v.data));
+            applyDoc(ST, k, m, false); known[k] = v.data; dirty[k] = Date.now(); remerge = true;
+          } else { applyDoc(ST, k, JSON.parse(v.data), false); known[k] = v.data; delete dirty[k]; }
+          rev[k] = v.updatedAt || 0;
+        }
+      });
+      if (remerge && ready) { clearTimeout(pushT); pushT = setTimeout(pushNow, 250); }
+    }
+    saveMeta();
+    if (!ready) {
+      ready = true;
+      await pushNow();
+      // fișierele (poze, DXF) care nu sunt încă în cloud
       const files = await window.MC_APP.allFiles();
-      const have = new Set(); try { /* fișierele deja în cloud nu se reurcă */ } catch (e) {}
       for (const id in files) { const f = await getDoc(fileRef(id)).catch(() => null); if (!f || !f.exists()) await pushFile(id, files[id]); }
     }
-    setState(navigator.onLine ? "ok" : "offline");
+    if (!Object.keys(dirty).length) setState(navigator.onLine ? "ok" : "offline");
   }, e => { console.error(e); clearTimeout(firstT); setState("err", errText(e)); });
 }
 
 export function initSync() {
-  window.MC_SYNC = { push, pushFile, fetchFile };
+  window.MC_SYNC = { push, pushFile, fetchFile, debug: () => ({ dirty: { ...dirty }, rev: { ...rev }, state, lastErr, dev: DEV }) };
   if (!firebaseConfig.apiKey) { setState("nocfg"); window.MC_SYNC = null; return; }
   const app = initializeApp(firebaseConfig);
   db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
@@ -134,7 +248,7 @@ export function initSync() {
   setState("login");
   onAuthStateChanged(auth, u => {
     if (unsub) { unsub(); unsub = null; }
-    user = u; sent = {};
+    user = u; ready = false;
     if (u) start(); else setState("login");
   });
 }

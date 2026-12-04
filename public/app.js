@@ -135,6 +135,7 @@ function frontSVG(r, opt = {}) {
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x} ${H0 + (opt.print ? 40 : 200)}"${opt.print ? ` width="${x / 4}" height="${(H0 + 40) / 4}"` : ""}><line x1="0" y1="${H0}" x2="${x}" y2="${H0}" stroke="${bg.mut}" stroke-width="10"/>${o.join("")}</svg>`;
 }
+function setFront() { const w = $("drawWrap"); if (w) w.innerHTML = (frontSVG(R) || '<svg viewBox="0 0 100 4"></svg>').replace("<svg", '<svg id="front" role="img" aria-label="Vedere din față"'); }
 const svgInner = s => s.replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
 
 /* ================= INTERFAȚĂ ================= */
@@ -153,7 +154,7 @@ function render() {
   document.querySelectorAll("#gnav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + VIEW));
   document.querySelectorAll("#pnav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + VIEW));
   $("pnav").classList.toggle("hide", !inP); $("drawWrap").classList.toggle("hide", !inP);
-  if (inP) { compute(p); renderHead(); $("front").outerHTML = frontSVG(R).replace("<svg", '<svg id="front" role="img" aria-label="Vedere din față"'); }
+  if (inP) { compute(p); renderHead(); setFront(); }
   else $("phead").innerHTML = "";
   const fn = { configurator: vConfig, debitare: vCuts, tabla: vSheets, costuri: vCosts, oferta: vOffer, productie: vProd, comanda: vOrder, randari: vRender, fisiere: vFiles, contract: vContract, proiecte: vProjects, modele: vModels, clienti: vClients, catalog: vCatalog, setari: vSettings }[VIEW];
   $("view").innerHTML = fn ? fn() : "";
@@ -412,7 +413,8 @@ function vSettings() {
    ${num("fante~w", "Fante drepte – lățime", s.fante.w, "mm")}${num("fante~pitch", "Fante – distanță între rânduri", s.fante.pitch, "mm")}${num("fante~lmin", "Fante – lungime min", s.fante.lmin, "mm")}${num("fante~lmax", "Fante – lungime max", s.fante.lmax, "mm")}
    ${num("prindere~w", "Plăcuță prindere – lățime", s.prindere.w, "mm")}${num("prindere~h", "Plăcuță prindere – înălțime", s.prindere.h, "mm")}${num("prindere~t", "Plăcuță prindere – grosime", s.prindere.t, "mm")}${num("prindere~hole", "Gaură diblu", s.prindere.hole, "mm")}
    ${Object.keys(s.ancPer).map(k => num("ancPer~" + k, "Ancore / " + k, s.ancPer[k], "buc")).join("")}</div></div>
-   <div class="card"><h3>Backup</h3><p class="note">Datele stau în acest telefon/calculator. Fă periodic un backup și păstrează-l (ex. pe Google Drive).</p><div class="bar"><button class="pri" data-dl="backup">Descarcă backup complet (.json)</button><label class="btn" for="bkUp">Restaurează din backup</label><input type="file" id="bkUp" accept=".json" hidden><button class="del" id="resetSet">Readu setările implicite</button></div></div>`;
+   <div class="card"><h3>Backup</h3><p class="note">Datele stau în acest telefon/calculator. Fă periodic un backup și păstrează-l (ex. pe Google Drive).</p><div class="bar"><button class="pri" data-dl="backup">Descarcă backup complet (.json)</button><label class="btn" for="bkUp">Restaurează din backup</label><input type="file" id="bkUp" accept=".json" hidden><button class="del" id="resetSet">Readu setările implicite</button></div>
+   <h3 style="margin-top:12px">Dubluri</h3><p class="note">Șterge proiectele identice (același număr, client și aceleași elemente) și clienții cu același nume, păstrând câte unul.</p><div class="bar"><button id="dedupe">Curăță dublurile</button></div></div>`;
 }
 
 /* ---------- galerie modele ---------- */
@@ -548,13 +550,13 @@ let rT; const soft = () => { clearTimeout(rT); rT = setTimeout(softUpdate, 200);
 function softUpdate() {
   const p = curP(); if (!p) return; compute(p); p.lastPrice = R.price; save();
   const k = $("kpis"); if (k) k.innerHTML = kpis();
-  const f = $("front"); if (f) f.outerHTML = frontSVG(R).replace("<svg", '<svg id="front" role="img" aria-label="Vedere din față"');
+  setFront();
   R.els.forEach((b, i) => { const r = $("res" + i), w = $("warn" + i); if (r) r.innerHTML = resLine(b); if (w) w.innerHTML = b.warn.map(x => `<div class="warn">${esc(x)}</div>`).join(""); });
   if (VIEW === "oferta") { const o = $("offPrev"); if (o) o.innerHTML = offerHTML(p, { renders: (p.files || []).filter(f => f.kind === "randare").map(f => (FILES[f.id] || {}).data).filter(Boolean), models: modelImgs(p) }); }
 }
 document.addEventListener("input", e => {
   const t = e.target, p = curP();
-  if (t.dataset.e != null) { const el = p.els[+t.dataset.e]; el[t.dataset.k] = valOf(t); if (t.tagName === "SELECT" && t.dataset.k === "model") { compute(p); render(); } else soft(); return; }
+  if (t.dataset.e != null) { const el = p.els[+t.dataset.e]; el[t.dataset.k] = valOf(t); if (t.tagName === "SELECT" && t.dataset.k === "model") { compute(p); save(); render(); } else soft(); return; }
   if (t.dataset.p) { setPath(p, t.dataset.p.replace(/\./g, "~"), valOf(t)); if (t.dataset.p === "clientName") { const c = ST.clients.find(c => c.name === t.value); p.clientId = c ? c.id : null; } soft(); return; }
   if (t.dataset.s) { setPath(ST.settings, t.dataset.s, valOf(t)); save(); return; }
   if (t.dataset.c) { setPath(ST.catalog, t.dataset.c, valOf(t)); save(); return; }
@@ -578,10 +580,10 @@ document.addEventListener("change", e => {
 });
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; const p = curP(), d = b.dataset;
-  if (d.add) { p.els.push({ ...G.defs(d.add, S().learn), id: uid() }); compute(p); render(); setTimeout(() => { const el = $("el" + (p.els.length - 1)); el && el.scrollIntoView({ behavior: "smooth" }); }, 50); }
-  if (d.del) { if (b.dataset.confirm) { p.els.splice(+d.del, 1); render(); } else { b.dataset.confirm = 1; b.textContent = "Confirmă ștergerea"; } return; }
-  if (d.dup) { p.els.splice(+d.dup + 1, 0, { ...clone(p.els[+d.dup]), id: uid() }); render(); }
-  if (d.up) { const i = +d.up; if (i > 0) { [p.els[i - 1], p.els[i]] = [p.els[i], p.els[i - 1]]; render(); } }
+  if (d.add) { p.els.push({ ...G.defs(d.add, S().learn), id: uid() }); p.lastPrice = compute(p).price; save(); render(); toast("Adăugat: " + T[d.add].name); setTimeout(() => { const el = $("el" + (p.els.length - 1)); el && el.scrollIntoView({ behavior: "smooth" }); }, 50); }
+  if (d.del) { if (b.dataset.confirm) { p.els.splice(+d.del, 1); save(); render(); } else { b.dataset.confirm = 1; b.textContent = "Confirmă ștergerea"; } return; }
+  if (d.dup) { p.els.splice(+d.dup + 1, 0, { ...clone(p.els[+d.dup]), id: uid() }); save(); render(); }
+  if (d.up) { const i = +d.up; if (i > 0) { [p.els[i - 1], p.els[i]] = [p.els[i], p.els[i - 1]]; save(); render(); } }
   if (d.dl) dl(d.dl);
   if (d.open) { ST.cur = d.open; save(); loadFiles(curP()).then(() => go("configurator")); }
   if (d.pdup) { const src = ST.projects.find(x => x.id === d.pdup), c = clone(src); c.id = uid(); c.nr = S().nextOffer++; c.status = "ofertă"; c.date = today(); c.prod = { done: {}, consumed: false }; c.comanda = { trimisa: false, primita: false }; c.files = []; ST.projects.push(c); save(); render(); toast("Proiect duplicat"); }
@@ -610,6 +612,11 @@ document.addEventListener("click", e => {
   if (id === "copyPr") copy($("aiPr").value);
   if (id === "waCopy") copy($("waT").value);
   if (id === "dlgClose") $("dlg").close();
+  if (id === "dedupe") {
+    const sig = p2 => JSON.stringify([p2.nr, p2.clientName, p2.title, p2.els.map(e => { const o = { ...e }; delete o.id; return o; })]);
+    const seen = new Set(), before = ST.projects.length; ST.projects = ST.projects.filter(p2 => { const k = sig(p2); if (seen.has(k)) return false; seen.add(k); return true; });
+    const cn = new Map(), cb = ST.clients.length; ST.clients = ST.clients.filter(c => { const k = (c.name || "").trim().toLowerCase(); if (cn.has(k)) { ST.projects.forEach(p2 => { if (p2.clientId === c.id) p2.clientId = cn.get(k); }); return false; } cn.set(k, c.id); return true; });
+    if (ST.cur && !curP()) ST.cur = null; save(); render(); toast(`Șterse: ${before - ST.projects.length} proiecte și ${cb - ST.clients.length} clienți dublați`); }
   if (id === "logoRm") { S().logo = ""; save(); render(); }
   if (id === "resetSet") { const keep = { logo: S().logo, nextOffer: S().nextOffer }; ST.settings = { ...clone(D.settings), ...keep }; save(); render(); toast("Setări implicite"); }
 });
@@ -689,7 +696,7 @@ async function restore(file) { try { const j = JSON.parse(await file.text()); if
 (async () => {
   await DB.open();
   ST = (await DB.get("kv", "state")) || null;
-  if (!ST) { ST = freshState(); const p = sampleProject(); p.nr = ST.settings.nextOffer++; ST.projects.push(p); ST.cur = p.id; }
+  if (!ST) ST = freshState();
   else deepMerge(ST, freshState());
   if (!ST.models) ST.models = [];
   await mergeLibrary();
