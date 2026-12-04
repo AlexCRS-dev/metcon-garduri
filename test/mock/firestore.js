@@ -6,6 +6,7 @@ export const doc = (a, ...p) => ({ path: (a.path ? [a.path, ...p] : p).join("/")
 const post = (path, data) => fetch(API + "/set", { method: "POST", body: JSON.stringify({ path, data }) });
 export const setDoc = async (ref, data) => { await post(ref.path, data); };
 export const writeBatch = () => { const ops = []; return { set: (r, d) => ops.push([r.path, d]), commit: async () => { for (const [p, d] of ops) await post(p, d); } }; };
+export const getDocFromServer = async ref => getDoc(ref);
 export const getDoc = async ref => { const r = await (await fetch(API + "/get?path=" + encodeURIComponent(ref.path))).json(); return { exists: () => r !== null, data: () => r }; };
 export const onSnapshot = (coll, opts, cb, err) => {
   let since = 0, stop = false;

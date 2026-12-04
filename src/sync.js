@@ -2,7 +2,7 @@
 // Fiecare utilizator: users/{uid}/docs/{cheie} și users/{uid}/files/{id}[_cN]
 import { initializeApp } from "firebase/app";
 import { initializeAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, browserLocalPersistence, indexedDBLocalPersistence } from "firebase/auth";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, getDoc, onSnapshot, writeBatch } from "firebase/firestore";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, getDoc, getDocFromServer, onSnapshot, writeBatch } from "firebase/firestore";
 import { firebaseConfig } from "./firebase-config.js";
 
 const CHUNK = 900000;
@@ -178,7 +178,14 @@ async function start() {
   const hadMeta = loadMeta();
   if (hadMeta) markDirty();   // modificări făcute offline de la ultima sesiune
   let first = true;
-  clearTimeout(firstT); firstT = setTimeout(() => { if (first) setState("err", "Baza de date nu răspunde de 25 de secunde. Verifică internetul și, în Firebase, că Firestore Database este creată și are regulile publicate."); }, 25000);
+  clearTimeout(firstT); firstT = setTimeout(async () => {
+    if (!first) return;
+    // diagnostic: o citire directă de pe server arată motivul exact
+    let why = "";
+    try { await Promise.race([getDocFromServer(doc(docsCol(), "settings")), new Promise((_, r) => setTimeout(() => r({ code: "timeout" }), 12000))]); why = "Serverul răspunde la citire, dar actualizările în timp real nu ajung (rețea care blochează conexiunile lungi)."; }
+    catch (e) { why = e.code === "timeout" ? "Serverul Firestore nu răspunde deloc. Cel mai probabil baza de date nu e creată (Firestore Database → Create database, ediția Standard, ID „(default)”)." : errText(e) + (e.message ? " [" + e.message.slice(0, 160) + "]" : ""); }
+    if (first) setState("err", why);
+  }, 15000);
   unsub = onSnapshot(docsCol(), { includeMetadataChanges: false }, async snap => {
     const apply = [];
     for (const c of snap.docChanges()) {
@@ -241,7 +248,7 @@ export function initSync() {
   window.MC_SYNC = { push, pushFile, fetchFile, debug: () => ({ dirty: { ...dirty }, rev: { ...rev }, state, lastErr, dev: DEV }) };
   if (!firebaseConfig.apiKey) { setState("nocfg"); window.MC_SYNC = null; return; }
   const app = initializeApp(firebaseConfig);
-  db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+  db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }), experimentalAutoDetectLongPolling: true });
   // fără ferestre pop-up (nu merg în aplicația Android / Windows)
   auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
   addEventListener("online", () => setState(user ? "ok" : state)); addEventListener("offline", () => user && setState("offline"));
