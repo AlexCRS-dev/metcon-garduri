@@ -14,6 +14,11 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run build
+      - name: Etichetă de versiune (v + versiunea din package.json)
+        shell: bash
+        run: |
+          V="v$(node -p "require('./package.json').version")"
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$V" >/dev/null; then git tag "$V" && git push origin "$V"; fi
       - name: Construiește instalatorul .exe și îl publică în Releases
         run: npx electron-builder --win nsis --publish always
         env:
@@ -34,10 +39,9 @@ jobs:
       - run: npx cap sync android
       - id: ver
         run: echo "v=$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
-      - name: Cheia de semnare
-        if: ${{ env.KS != '' }}
+      - name: Cheia de semnare (dacă există în Secrets)
         env: { KS: "${{ secrets.ANDROID_KEYSTORE_B64 }}" }
-        run: echo "$KS" | base64 -d > $RUNNER_TEMP/upload.jks && echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> $GITHUB_ENV
+        run: if [ -n "$KS" ]; then echo "$KS" | base64 -d > $RUNNER_TEMP/upload.jks && echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> $GITHUB_ENV; fi
       - name: Construiește APK (de test) și AAB (pentru Play Store)
         working-directory: android
         env:
@@ -46,7 +50,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: chmod +x gradlew && ./gradlew assembleDebug assembleRelease bundleRelease
+        run: chmod +x gradlew && ./gradlew --stacktrace assembleDebug assembleRelease bundleRelease
       - uses: actions/upload-artifact@v4
         with:
           name: android
