@@ -1,0 +1,405 @@
+{
+"version": 1,
+"models": [
+{
+"id": "lib-1",
+"nr": 1,
+"name": "01 · Copacul vieții",
+"photo": "1.jpg",
+"shapes": "1.json",
+"n": 264
+},
+{
+"id": "lib-2",
+"nr": 2,
+"name": "02 · Bambus",
+"photo": "2.jpg",
+"shapes": "2.json",
+"n": 163
+},
+{
+"id": "lib-3",
+"nr": 3,
+"name": "03 · Geometric hexagonal",
+"photo": "3.jpg",
+"shapes": "3.json",
+"n": 169
+},
+{
+"id": "lib-4",
+"nr": 4,
+"name": "04 · Frunze ornamentale",
+"photo": "4.jpg",
+"shapes": "4.json",
+"n": 119
+},
+{
+"id": "lib-5",
+"nr": 5,
+"name": "05 · Clasic cu chenar",
+"photo": "5.jpg",
+"shapes": "5.json",
+"n": 83
+},
+{
+"id": "lib-6",
+"nr": 6,
+"name": "06 · Pătrate",
+"photo": "6.jpg",
+"shapes": "6.json",
+"n": 177
+},
+{
+"id": "lib-7",
+"nr": 7,
+"name": "07 · Ramuri înflorite",
+"photo": "7.jpg",
+"shapes": "7.json",
+"n": 184
+},
+{
+"id": "lib-8",
+"nr": 8,
+"name": "08 · Copac",
+"photo": "8.jpg",
+"shapes": "8.json",
+"n": 274
+},
+{
+"id": "lib-9",
+"nr": 9,
+"name": "09 · Cercuri și puncte",
+"photo": "9.jpg",
+"shapes": "9.json",
+"n": 146
+},
+{
+"id": "lib-10",
+"nr": 10,
+"name": "10 · Ornament oval",
+"photo": "10.jpg",
+"shapes": "10.json",
+"n": 140
+},
+{
+"id": "lib-11",
+"nr": 11,
+"name": "11 · Floare liniară",
+"photo": "11.jpg",
+"shapes": "11.json",
+"n": 58
+},
+{
+"id": "lib-12",
+"nr": 12,
+"name": "12 · Ramuri",
+"photo": "12.jpg",
+"shapes": "12.json",
+"n": 129
+},
+{
+"id": "lib-13",
+"nr": 13,
+"name": "13 · Triunghiuri",
+"photo": "13.jpg",
+"shapes": "13.json",
+"n": 77
+},
+{
+"id": "lib-14",
+"nr": 14,
+"name": "14 · Ornament baroc",
+"photo": "14.jpg",
+"shapes": "14.json",
+"n": 167
+},
+{
+"id": "lib-15",
+"nr": 15,
+"name": "15 · Ornament simetric",
+"photo": "15.jpg",
+"shapes": "15.json",
+"n": 163
+},
+{
+"id": "lib-16",
+"nr": 16,
+"name": "16 · Damier ornamental",
+"photo": "16.jpg",
+"shapes": "16.json",
+"n": 216
+},
+{
+"id": "lib-17",
+"nr": 17,
+"name": "17 · Grilaj diagonal",
+"photo": "17.jpg",
+"shapes": "17.json",
+"n": 124
+},
+{
+"id": "lib-18",
+"nr": 18,
+"name": "18 · Ornament central",
+"photo": "18.jpg",
+"shapes": "18.json",
+"n": 242
+},
+{
+"id": "lib-19",
+"nr": 19,
+"name": "19 · Rozetă orientală",
+"photo": "19.jpg",
+"shapes": "19.json",
+"n": 337
+},
+{
+"id": "lib-20",
+"nr": 20,
+"name": "20 · Trandafiri",
+"photo": "20.jpg",
+"shapes": "20.json",
+"n": 154
+},
+{
+"id": "lib-21",
+"nr": 21,
+"name": "21 · Rozetă ornamentală",
+"photo": "21.jpg",
+"shapes": "21.json",
+"n": 127
+},
+{
+"id": "lib-22",
+"nr": 22,
+"name": "22 · Ornament floral",
+"photo": "22.jpg",
+"shapes": "22.json",
+"n": 188
+},
+{
+"id": "lib-23",
+"nr": 23,
+"name": "23 · Frunze de palmier",
+"photo": "23.jpg",
+"shapes": "23.json",
+"n": 145
+},
+{
+"id": "lib-24",
+"nr": 24,
+"name": "24 · Brâu ornamental",
+"photo": "24.jpg",
+"shapes": "24.json",
+"n": 233
+},
+{
+"id": "lib-25",
+"nr": 25,
+"name": "25 · Dantelă",
+"photo": "25.jpg",
+"shapes": "25.json",
+"n": 298
+},
+{
+"id": "lib-26",
+"nr": 26,
+"name": "26 · Rozetă cu raze",
+"photo": "26.jpg",
+"shapes": "26.json",
+"n": 306
+},
+{
+"id": "lib-27",
+"nr": 27,
+"name": "27 · Floarea-soarelui cu chenar",
+"photo": "27.jpg",
+"shapes": "27.json",
+"n": 200
+},
+{
+"id": "lib-28",
+"nr": 28,
+"name": "28 · Trandafiri și volute",
+"photo": "28.jpg",
+"shapes": "28.json",
+"n": 95
+},
+{
+"id": "lib-29",
+"nr": 29,
+"name": "29 · Romburi",
+"photo": "29.jpg",
+"shapes": "29.json",
+"n": 106
+},
+{
+"id": "lib-30",
+"nr": 30,
+"name": "30 · Ornament cu cruci",
+"photo": "30.jpg",
+"shapes": "30.json",
+"n": 162
+},
+{
+"id": "lib-31",
+"nr": 31,
+"name": "31 · Mozaic organic",
+"photo": "31.jpg",
+"shapes": "31.json",
+"n": 210
+},
+{
+"id": "lib-32",
+"nr": 32,
+"name": "32 · Ramură cu frunze",
+"photo": "32.jpg",
+"shapes": "32.json",
+"n": 84
+},
+{
+"id": "lib-33",
+"nr": 33,
+"name": "33 · Mandala",
+"photo": "33.jpg",
+"shapes": "33.json",
+"n": 273
+},
+{
+"id": "lib-34",
+"nr": 34,
+"name": "34 · Stele geometrice",
+"photo": "34.jpg",
+"shapes": "34.json",
+"n": 90
+},
+{
+"id": "lib-35",
+"nr": 35,
+"name": "35 · Flori și cercuri",
+"photo": "35.jpg",
+"shapes": "35.json",
+"n": 280
+},
+{
+"id": "lib-36",
+"nr": 36,
+"name": "36 · Steluțe",
+"photo": "36.jpg",
+"shapes": "36.json",
+"n": 115
+},
+{
+"id": "lib-37",
+"nr": 37,
+"name": "37 · Valuri organice",
+"photo": "37.jpg",
+"shapes": "37.json",
+"n": 82
+},
+{
+"id": "lib-38",
+"nr": 38,
+"name": "38 · Flori mici",
+"photo": "38.jpg",
+"shapes": "38.json",
+"n": 220
+},
+{
+"id": "lib-39",
+"nr": 39,
+"name": "39 · Flori și brâuri",
+"photo": "39.jpg",
+"shapes": "39.json",
+"n": 157
+},
+{
+"id": "lib-40",
+"nr": 40,
+"name": "40 · Stea geometrică",
+"photo": "40.jpg",
+"shapes": "40.json",
+"n": 108
+},
+{
+"id": "lib-41",
+"nr": 41,
+"name": "41 · Floral dens",
+"photo": "41.jpg",
+"shapes": "41.json",
+"n": 314
+},
+{
+"id": "lib-42",
+"nr": 42,
+"name": "42 · Puncte și frunze",
+"photo": "42.jpg",
+"shapes": "42.json",
+"n": 294
+},
+{
+"id": "lib-43",
+"nr": 43,
+"name": "43 · Frunze stilizate",
+"photo": "43.jpg",
+"shapes": "43.json",
+"n": 122
+},
+{
+"id": "lib-44",
+"nr": 44,
+"name": "44 · Labirint",
+"photo": "44.jpg",
+"shapes": "44.json",
+"n": 64
+},
+{
+"id": "lib-45",
+"nr": 45,
+"name": "45 · Spirală de cercuri",
+"photo": "45.jpg",
+"shapes": "45.json",
+"n": 115
+},
+{
+"id": "lib-46",
+"nr": 46,
+"name": "46 · Frunze de arțar",
+"photo": "46.jpg",
+"shapes": "46.json",
+"n": 122
+},
+{
+"id": "lib-47",
+"nr": 47,
+"name": "47 · Bambus vertical",
+"photo": "47.jpg",
+"shapes": "47.json",
+"n": 59
+},
+{
+"id": "lib-48",
+"nr": 48,
+"name": "48 · Medalion cu colțare",
+"photo": "48.jpg",
+"shapes": "48.json",
+"n": 177
+},
+{
+"id": "lib-49",
+"nr": 49,
+"name": "49 · Păun",
+"photo": "49.jpg",
+"shapes": "49.json",
+"n": 151
+},
+{
+"id": "lib-50",
+"nr": 50,
+"name": "50 · Fagure",
+"photo": "50.jpg",
+"shapes": "50.json",
+"n": 239
+}
+]
+}

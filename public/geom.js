@@ -1,0 +1,335 @@
+/* METCON – geometrie: elemente parametrice, modele decupaj, urechi, optimizare bare, nesting, DXF, ZIP */
+window.MC_GEOM = (() => {
+  const D = window.MC_DATA;
+  const td = k => { const [a, b, t] = String(k).split("x").map(Number); return { a, b, t }; };
+  const kgmK = k => { const d = td(k); return D.kgm(d.a, d.b, d.t); };
+
+  /* ---------- definiția tipurilor de elemente ---------- */
+  // [cheie, etichetă, tip, implicit, opțiuni/ajutor]
+  const COMMON = [
+    ["model", "Model decupaj", "sel", "valuri", ["valuri", "fante", "dxf", "plin"]],
+    ["mat", "Tablă (grosime + calitate)", "mat", "2-DC01"],
+    ["dxf", "Fișier DXF model", "dxf", ""],
+    ["dxfMode", "Aplicare DXF", "sel", "continuu", ["continuu", "per panou"]],
+    ["dxfFit", "Potrivire model", "sel", "umple", ["umple", "încadrat", "întins"]],
+    ["oameni", "Oameni în atelier", "n", null],
+    ["zile", "Zile de lucru", "n", null],
+  ];
+  const TYPES = {
+    autoportanta: { name: "Poartă autoportantă", short: "PA", f: [
+      ["L", "Lumina între stâlpi", "mm", 3125], ["intr", "Intrare în opritor", "mm", 50], ["coada", "Coadă (contragreutate)", "mm", 1325],
+      ["HL", "Înălțime lumină (de la fundație)", "mm", 1580], ["car", "Înălțime cărucior", "mm", 150], ["prof", "Profil ramă", "tube", "60x60x3"],
+      ["np", "Număr panouri tablă", "n", 3], ["v", "Valuri pe panou", "n", 4], ["A", "Amplitudine val", "mm", 55],
+      ["kit", "Kit role", "hw:kit", "25-240/XS/KIT"], ["sina", "Șină", "hw:sina", "25-230/XS"], ["opritor", "Opritor", "hw:opritor", "25-286"],
+      ["ghidaj", "Ghidaj superior", "hw:ghidaj", "GHIDAJ-SUS"], ["automat", "Automatizare (o pune clientul)", "sel", "motor culisant", ["fără", "motor culisant"]]] },
+    batanta2: { name: "Poartă batantă 2 canate", short: "BAT", f: [
+      ["L", "Lumina între stâlpi", "mm", 3600], ["decor", "Scădere decorativă stâlpi", "mm", 7], ["jb", "Joc stâlp–țeavă la balama (pe parte)", "mm", 65],
+      ["jm", "Joc între canate", "mm", 10], ["H", "Înălțime țeavă", "mm", 1650], ["garda", "Gardă la sol", "mm", 50], ["ax", "Axa traversei de jos", "mm", 490],
+      ["prof", "Profil ramă", "tube", "60x40x3"], ["vs", "Valuri sus", "n", 4], ["vj", "Valuri jos", "n", 1], ["A", "Amplitudine val", "mm", 55],
+      ["balama", "Balama (sus)", "hw:balama", "25-315"], ["pivot", "Pivot (jos)", "hw:pivot", "25-330"], ["opr", "Opritor central + zăvor", "hw:opritorCentral", "OPR-CENTRAL"],
+      ["automat", "Automatizare (o pune clientul)", "sel", "brațe", ["fără", "brațe", "subteran"]]] },
+    batanta1: { name: "Poartă batantă 1 canat", short: "BAT1", f: [
+      ["L", "Lumina între stâlpi", "mm", 1500], ["decor", "Scădere decorativă", "mm", 6], ["jb", "Joc la balama", "mm", 65], ["jinch", "Joc la închidere", "mm", 15],
+      ["H", "Înălțime țeavă", "mm", 1650], ["garda", "Gardă la sol", "mm", 50], ["ax", "Axa traversei de jos", "mm", 490], ["prof", "Profil ramă", "tube", "60x40x3"],
+      ["vs", "Valuri sus", "n", 4], ["vj", "Valuri jos", "n", 1], ["A", "Amplitudine val", "mm", 45],
+      ["balama", "Balama (sus)", "hw:balama", "25-315"], ["pivot", "Pivot (jos)", "hw:pivot", "25-330"], ["automat", "Automatizare (o pune clientul)", "sel", "fără", ["fără", "brațe", "subteran"]]] },
+    mica: { name: "Poartă mică", short: "PM", f: [
+      ["L", "Lumina între stâlpi (cu bătuta)", "mm", 859], ["decor", "Scădere decorativă", "mm", 5], ["jb", "Joc la balama", "mm", 65], ["bat", "Lățime bătută", "mm", 60],
+      ["jbat", "Joc poartă–bătută", "mm", 8], ["H", "Înălțime țeavă", "mm", 1650], ["garda", "Gardă la sol", "mm", 50], ["ax", "Axa traversei de jos", "mm", 490],
+      ["prof", "Profil ramă", "tube", "60x40x2"], ["profB", "Profil bătută", "tube", "60x40x3"], ["vs", "Valuri sus", "n", 4], ["vj", "Valuri jos", "n", 1], ["A", "Amplitudine val", "mm", 25],
+      ["balama", "Balama (sus)", "hw:balama", "25-315"], ["pivot", "Pivot (jos)", "hw:pivot", "25-330"], ["broasca", "Broască", "hw:broasca", "CISA-EM"], ["maner", "Mâner", "hw:maner", "MANER-INOX"]] },
+    racla: { name: "Raclă gard (stâlpi beton)", short: "R", f: [
+      ["L", "Lumina între stâlpi", "mm", 1700], ["decor", "Scădere decorativă", "mm", 6], ["pr", "Prindere pe parte", "mm", 35], ["H", "Înălțime raclă", "mm", 1040],
+      ["soclu", "Înălțime soclu (pentru desen)", "mm", 600], ["prof", "Profil ramă", "tube", "50x30x2"], ["v", "Valuri", "n", 3], ["A", "Amplitudine val", "mm", 45],
+      ["np", "Prinderi pe raclă", "n", 4], ["q", "Bucăți identice", "n", 1]] },
+    stalpi: { name: "Gard pe stâlpi metalici", short: "GS", f: [
+      ["Ltot", "Lungime gard (ax primul – ax ultimul stâlp)", "mm", 10000], ["imax", "Interax maxim", "mm", 2000], ["H", "Înălțime panou", "mm", 1000],
+      ["garda", "Gardă la sol / soclu", "mm", 100], ["prof", "Profil ramă panou", "tube", "50x30x2"], ["stalp", "Profil stâlp", "tube", "60x60x2"],
+      ["montaj", "Montaj stâlp", "sel", "placă de bază", ["placă de bază", "îngropat"]], ["ingr", "Adâncime îngropare", "mm", 600],
+      ["placa", "Latură placă de bază", "mm", 200], ["placaMat", "Material placă", "mat", "6-S235"], ["jp", "Joc panou–stâlp", "mm", 10],
+      ["v", "Valuri", "n", 3], ["A", "Amplitudine val", "mm", 45], ["capac", "Capac stâlp", "hw:capac", "CAPAC-60"]] },
+  };
+  for (const k in TYPES) TYPES[k].f.push(...COMMON);
+  const defs = (t, learn) => { const o = { t }; for (const f of TYPES[t].f) o[f[0]] = f[3]; const l = learn && learn[t]; if (l) { o.oameni = l[0]; o.zile = l[1]; } return o; };
+
+  /* ---------- construire element ---------- */
+  function build(e, idx, S, ctx) {
+    const g = S.tab.gap, out = { pieces: [], panels: [], plates: [], rects: [], hw: {}, warn: [], name: e.label || TYPES[e.t].name, type: e.t, idx, W: 0, H: 0, yb: 0, q: 1, specs: [] };
+    const pc = (mat, len, lab, cut, q = 1) => { for (let i = 0; i < q; i++) out.pieces.push({ mat, len: Math.round(len), lab, cut, el: idx }); };
+    const hw = (id, q) => { if (id && id !== "-" && q > 0) out.hw[id] = (out.hw[id] || 0) + q; };
+    const R = (x, y, w, h) => out.rects.push([x, y, w, h]);
+    const P = (nm, bx, by, w, h, o = {}) => out.panels.push({ nm, bx, by, w: Math.floor(w), h: Math.floor(h), mat: e.mat, model: e.model, el: idx, dxf: e.dxf, dxfMode: e.dxfMode, dxfFit: e.dxfFit, ...o });
+    const anc = (k, q) => hw("FBN-M10", (S.ancPer[k] || 0) * q);
+    const short = TYPES[e.t].short;
+    const gateCommon = (T, H, ax) => ({ low: ax - T / 2 - T, up: H - T - (ax + T / 2) });
+
+    if (e.t === "batanta2" || e.t === "batanta1") {
+      const T = td(e.prof).a, two = e.t === "batanta2", lum = e.L - e.decor;
+      const W = two ? Math.floor((lum - 2 * e.jb - e.jm) / 2) : Math.floor(lum - e.jb - e.jinch), H = +e.H, { low, up } = gateCommon(T, H, +e.ax);
+      const n = two ? 2 : 1;
+      for (let k = 0; k < n; k++) {
+        const ox = k * (W + (+e.jm || 0)), s = two ? `${short}${k + 1}` : short;
+        pc(e.prof, H, `${s} montant`, "45/45", 2); pc(e.prof, W, `${s} ramă oriz.`, "45/45", 2); pc(e.prof, W - 2 * T, `${s} traversă`, "90/90");
+        R(ox, 0, T, H); R(ox + W - T, 0, T, H); R(ox, 0, W, T); R(ox, H - T, W, T); R(ox + T, e.ax - T / 2, W - 2 * T, T);
+        P(`${s} sus`, ox + T + g, +e.ax + T / 2 + g, W - 2 * T - 2 * g, up - 2 * g, { nw: +e.vs, A: +e.A, lam: 1800, ph: .55 });
+        if (+e.vj > 0 || e.model !== "valuri") P(`${s} jos`, ox + T + g, T + g, W - 2 * T - 2 * g, low - 2 * g, { nw: +e.vj, A: Math.min(40, +e.A), lam: 1800, ph: 0 });
+      }
+      out.W = n * W + (two ? +e.jm : 0); out.H = H; out.yb = +e.garda;
+      hw(e.balama, n); hw(e.pivot, n); if (two) hw(e.opr, 1); anc("balama", n); anc("pivot", n);
+      out.area = (out.W * H) / 1e6;
+      out.specs = [`${two ? "2 canate" : "1 canat"} × ${W} × ${H} mm`, `ramă țeavă ${e.prof.replace(/x/g, "×")} mm`, `traversă la ${e.ax} mm (prindere automatizare)`, `gardă la sol ${e.garda} mm`];
+      if (e.automat && e.automat !== "fără") out.specs.push(`pregătită pentru automatizare (${e.automat})`);
+      out.dimTxt = `aprox. ${Math.round(e.L / 10) * 10} × ${H} mm`;
+    }
+    if (e.t === "mica") {
+      const T = td(e.prof).a, W = e.L - e.decor - e.jb - e.bat - e.jbat, H = +e.H, { low, up } = gateCommon(T, H, +e.ax);
+      pc(e.prof, H, "PM montant", "45/45", 2); pc(e.prof, W, "PM ramă oriz.", "45/45", 2); pc(e.prof, W - 2 * T, "PM traversă", "90/90"); pc(e.profB, H, "PM bătută", "90/90");
+      R(0, 0, T, H); R(W - T, 0, T, H); R(0, 0, W, T); R(0, H - T, W, T); R(T, e.ax - T / 2, W - 2 * T, T); R(W + +e.jbat, 0, +e.bat, H);
+      P("PM sus", T + g, +e.ax + T / 2 + g, W - 2 * T - 2 * g, up - 2 * g, { nw: +e.vs, A: +e.A, lam: 700, ph: .55, wm: S.wave.wmaxSmall });
+      if (+e.vj > 0 || e.model !== "valuri") P("PM jos", T + g, T + g, W - 2 * T - 2 * g, low - 2 * g, { nw: +e.vj, A: Math.min(20, +e.A), lam: 700, ph: 0, wm: S.wave.wmaxSmall });
+      out.W = W + +e.jbat + +e.bat; out.H = H; out.yb = +e.garda;
+      hw(e.balama, 1); hw(e.pivot, 1); hw(e.broasca, 1); hw(e.maner, 1); anc("balama", 1); anc("pivot", 1); anc("batuta", 1);
+      out.area = (out.W * H) / 1e6;
+      out.specs = [`canat ${W} × ${H} mm + bătută ${e.bat} mm`, `ramă țeavă ${e.prof.replace(/x/g, "×")} mm`];
+      if (e.broasca && e.broasca !== "-") out.specs.push("încuietoare electromagnetică");
+      if (e.maner && e.maner !== "-") out.specs.push("mâner inox");
+      out.dimTxt = `aprox. ${Math.round(e.L / 10) * 10} × ${H} mm`;
+      if (W < 500) out.warn.push("Canatul iese sub 500 mm – verifică lumina.");
+    }
+    if (e.t === "autoportanta") {
+      const T = td(e.prof).a, C = +e.L + +e.intr, Lt = C + +e.coada, HF = e.HL - e.car, n = Math.max(1, +e.np), pw = (C - (n + 1) * T) / n;
+      pc(e.prof, Lt, "PA talpă jos", "90/diag."); pc(e.prof, C, "PA ramă sus", "45/90"); pc(e.prof, HF - T, "PA montant față", "45/90"); pc(e.prof, HF - T, "PA montant spate", "90/90");
+      pc(e.prof, HF - 2 * T, "PA montant interm.", "90/90", n - 1); pc(e.prof, Math.hypot(+e.coada, HF - T), "PA diagonală coadă", "unghi");
+      R(0, 0, Lt, T); R(0, HF - T, C, T); for (let k = 0; k <= n; k++) R(k * (pw + T), T, T, HF - 2 * T);
+      out.diag = [[C, HF], [Lt, T]];
+      for (let k = 0; k < n; k++) P(`PA panou ${k + 1}`, T + k * (pw + T) + g, T + g, pw - 2 * g, HF - 2 * T - 2 * g, { nw: +e.v, A: +e.A, lam: 1600, ph: .55 });
+      out.W = Lt; out.H = HF; out.yb = +e.car; out.clad = C;
+      const kit = ctx.hw(e.kit), sina = ctx.hw(e.sina);
+      hw(e.kit, 1); hw(e.sina, Math.max(1, Math.ceil(Lt / ((sina && sina.L) || 5800)))); hw(e.opritor, 1); hw(e.ghidaj, 1); anc("carucior", 2); anc("opritor", 1);
+      const kg = kgmK(e.prof) * out.pieces.reduce((s, p) => s + p.len, 0) / 1000 + out.panels.reduce((s, p) => s + p.w * p.h, 0) / 1e6 * ctx.matT(e.mat) * 7.85 + 5.2 * Lt / 1000;
+      out.kg = kg;
+      if (kit && kit.kg && kg > kit.kg * .8) out.warn.push(`Greutate estimată ${Math.round(kg)} kg – peste 80% din kitul de ${kit.kg} kg.`);
+      if (kit && kit.maxL && Lt > kit.maxL) out.warn.push(`Poarta are ${Lt} mm, kitul e dat pentru maxim ${kit.maxL} mm.`);
+      if (kit && kit.kg === 350 && !kit.maxL) out.warn.push("Kit 350 kg: confirmă la furnizor lungimea maximă a porții.");
+      if (+e.coada < 0.4 * e.L) out.warn.push("Coada e sub 40% din lumină – recomandat 40–50%.");
+      if (sina && Lt > sina.L) out.warn.push(`Poarta (${Lt} mm) e mai lungă decât șina (${sina.L} mm) – ${Math.ceil(Lt / sina.L)} bucăți de șină.`);
+      out.area = (C * HF) / 1e6;
+      out.specs = [`lungime totală ${Lt} mm (lumină ${e.L} mm + coadă ${e.coada} mm)`, `înălțime ${HF} mm + cărucioare`, `ramă țeavă ${e.prof.replace(/x/g, "×")} mm`, `sistem autoportant ${kit ? kit.kg + " kg" : ""}`];
+      if (e.automat && e.automat !== "fără") out.specs.push(`pregătită pentru ${e.automat} (cremaliera nu este inclusă)`);
+      out.dimTxt = `aprox. ${Math.round(e.L / 10) * 10} × ${Math.round(e.HL / 10) * 10} mm`;
+    }
+    if (e.t === "racla") {
+      const T = td(e.prof).a, q = Math.max(1, +e.q), Lr = e.L - e.decor - 2 * e.pr, H = +e.H, pr = S.prindere;
+      pc(e.prof, Lr, "R oriz.", "45/45", 2 * q); pc(e.prof, H, "R montant", "45/45", 2 * q);
+      pc(pr.tubeOut, pr.len, "prindere fixă", "90/90", e.np * q); pc(pr.tubeIn, pr.len, "prindere culisantă", "90/90", e.np * q);
+      R(0, 0, T, H); R(Lr - T, 0, T, H); R(0, 0, Lr, T); R(0, H - T, Lr, T);
+      for (let i = 0; i < q; i++) P(`R ${Lr}${q > 1 ? ` (${i + 1}/${q})` : ""}`, T + g, T + g, Lr - 2 * T - 2 * g, H - 2 * T - 2 * g, { nw: +e.v, A: +e.A, lam: Lr * .95, ph: .6, copy: i > 0 });
+      for (let i = 0; i < e.np * q; i++) out.plates.push(plate("Plăcuță prindere", pr.w, pr.h, `${pr.t}-S235`, [[pr.w / 2, pr.holeY, pr.hole / 2]]));
+      out.W = Lr; out.H = H; out.q = q; out.yb = +e.soclu + 20; out.soclu = +e.soclu;
+      anc("prindere", e.np * q);
+      out.area = (Lr * H * q) / 1e6;
+      out.specs = [`${q > 1 ? q + " buc. × " : ""}${Lr} × ${H} mm`, `ramă țeavă ${e.prof.replace(/x/g, "×")} mm`, "prinderi culisante pe stâlpii de beton"];
+      out.dimTxt = `aprox. ${Math.round(e.L / 10) * 10} × ${H} mm${q > 1 ? ` / bucată (${q} buc.)` : ""}`;
+    }
+    if (e.t === "stalpi") {
+      const T = td(e.prof).a, S2 = td(e.stalp).a, N = Math.max(1, Math.ceil(e.Ltot / e.imax)), ia = e.Ltot / N, Lp = Math.floor(ia - S2 - 2 * e.jp), H = +e.H;
+      const postL = +e.garda + H + 50 + (e.montaj === "îngropat" ? +e.ingr : -(+ctx.matT(e.placaMat)));
+      pc(e.stalp, postL, "stâlp", "90/90", N + 1);
+      pc(e.prof, Lp, "GS oriz.", "45/45", 2 * N); pc(e.prof, H, "GS montant", "45/45", 2 * N);
+      for (let i = 0; i < N; i++) P(`GS ${Lp}${N > 1 ? ` (${i + 1}/${N})` : ""}`, T + g, T + g, Lp - 2 * T - 2 * g, H - 2 * T - 2 * g, { nw: +e.v, A: +e.A, lam: Lp * .95, ph: .6, copy: i > 0 });
+      R(0, 0, T, H); R(Lp - T, 0, T, H); R(0, 0, Lp, T); R(0, H - T, Lp, T);
+      if (e.montaj !== "îngropat") { const b = +e.placa, h = 25; for (let i = 0; i <= N; i++) out.plates.push(plate("Placă bază stâlp", b, b, e.placaMat, [[h, h, 7], [b - h, h, 7], [h, b - h, 7], [b - h, b - h, 7]])); hw("FBN-M10", 4 * (N + 1)); }
+      for (let i = 0; i < 4 * N; i++) out.plates.push(plate("Ureche prindere panou", 40, 60, "4-S235", [[20, 40, 4.5]]));
+      hw("SURUB-M8", 4 * N); hw(e.capac, N + 1);
+      out.W = Lp; out.H = H; out.q = N; out.yb = +e.garda; out.posts = { n: N + 1, w: S2, ia };
+      out.area = (e.Ltot * H) / 1e6;
+      out.specs = [`${N} panouri × ${Lp} × ${H} mm`, `${N + 1} stâlpi ${e.stalp.replace(/x/g, "×")} mm, ${e.montaj}`, `ramă panou ${e.prof.replace(/x/g, "×")} mm`];
+      out.dimTxt = `${(e.Ltot / 1000).toFixed(2).replace(".", ",")} m liniari × ${H} mm`;
+    }
+    const mt = ctx.mat(e.mat);
+    if (mt) out.specs.push(`tablă ${mt.t} mm ${mt.grade}, ${e.model === "plin" ? "plină" : e.model === "dxf" ? "decupată laser după model propriu" : "decupată laser – model " + e.model}`);
+    out.oameni = +e.oameni || 0; out.zile = +e.zile || 0;
+    return out;
+  }
+  function plate(nm, w, h, mat, holes) {
+    const out = [[0, 0], [w, 0], [w, h], [0, h]];
+    const sl = holes.map(([cx, cy, r]) => Array.from({ length: 24 }, (_, i) => [cx + r * Math.cos(-i * Math.PI / 12), cy + r * Math.sin(-i * Math.PI / 12)]));
+    return { nm, w, h, mat, plate: true, out, sl };
+  }
+
+  /* ---------- urechi ---------- */
+  function tabPos(len, S) { const t = S.tab, body = len - 2 * t.d, last = body - t.first - t.l, n = Math.max(2, Math.ceil((last - t.first) / t.step) + 1), st = (last - t.first) / (n - 1); return Array.from({ length: n }, (_, k) => t.d + t.first + k * st); }
+  function outline(w, h, S) {
+    const d = S.tab.d, L = S.tab.l, p = [[d, d]];
+    for (const s of tabPos(w, S)) p.push([s, d], [s, 0], [s + L, 0], [s + L, d]); p.push([w - d, d]);
+    for (const s of tabPos(h, S)) p.push([w - d, s], [w, s], [w, s + L], [w - d, s + L]); p.push([w - d, h - d]);
+    for (const s of tabPos(w, S)) { const x = w - s; p.push([x, h - d], [x, h], [x - L, h], [x - L, h - d]); } p.push([d, h - d]);
+    for (const s of tabPos(h, S)) { const y = h - s; p.push([d, y], [0, y], [0, y - L], [d, y - L]); }
+    return p.filter((q, i) => i === 0 || q[0] !== p[i - 1][0] || q[1] !== p[i - 1][1]);
+  }
+  const zone = (p, S, extra = 0) => { const m = S.tab.d + S.wave.edge + extra; return { x0: p.bx + m, x1: p.bx + p.w - m, y0: p.by + m, y1: p.by + p.h - m }; };
+
+  /* ---------- modele decupaj (coordonate element) ---------- */
+  function waves(p, S) {
+    const W = S.wave, wm = p.wm || W.wmax, z = zone(p, S), xa = z.x0 + W.wmin / 2 + 1, xb = z.x1 - W.wmin / 2 - 1, nw = Math.max(0, p.nw | 0);
+    if (!nw || xb - xa < 80) return [];
+    const av = z.y1 - z.y0, A = Math.min(p.A, Math.max(5, (av / nw - wm - 60) / 2)), z0 = z.y0 + A + wm / 2, z1 = z.y1 - A - wm / 2, res = [];
+    for (let i = 0; i < nw; i++) {
+      const yc = z0 + (i + .5) * (z1 - z0) / nw, ph = p.ph * i, yf = x => yc + A * Math.sin(2 * Math.PI * x / p.lam + ph);
+      const wf = x => W.wmin + (wm - W.wmin) * Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, (x - xa) / (xb - xa)))), .7);
+      const L = xb - xa, k = Math.max(1, Math.ceil(L / W.seg)), cuts = [xa];
+      for (let j = 1; j < k; j++) { const xc = xa + j * L / k, sl = yf(xc + .5) - yf(xc - .5), gx = (W.bridge + .4) * Math.hypot(1, sl); cuts.push(xc - gx / 2, xc + gx / 2); }
+      cuts.push(xb);
+      for (let j = 0; j < k; j++) res.push(seg(cuts[2 * j], cuts[2 * j + 1], yf, wf, j === 0, j === k - 1));
+    }
+    return res;
+  }
+  function seg(xa, xb, yf, wf, ra, rb) {
+    const n = Math.max(8, Math.floor((xb - xa) / 8)), up = [], lo = [];
+    const fr = x => { const sl = yf(x + .5) - yf(x - .5), h = Math.hypot(1, sl); return [-sl / h, 1 / h, Math.atan2(sl, 1)]; };
+    for (let i = 0; i <= n; i++) { const x = xa + (xb - xa) * i / n, [nx, ny] = fr(x), r = wf(x) / 2, y = yf(x); up.push([x + nx * r, y + ny * r]); lo.push([x - nx * r, y - ny * r]); }
+    const cap = (x, end) => { const a0 = fr(x)[2], r = wf(x) / 2, y = yf(x), o = []; for (let k = 1; k < 12; k++) { const a = end ? a0 + Math.PI / 2 - Math.PI * k / 12 : a0 - Math.PI / 2 - Math.PI * k / 12; o.push([x + r * Math.cos(a), y + r * Math.sin(a)]); } return o; };
+    return [...up, ...(rb ? cap(xb, true) : []), ...lo.reverse(), ...(ra ? cap(xa, false) : [])];
+  }
+  function rng(str) { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296; }
+  function stadium(x0, x1, y, w) { const r = w / 2, o = []; for (let k = 0; k <= 10; k++) { const a = -Math.PI / 2 + Math.PI * k / 10; o.push([x1 - r + r * Math.cos(a), y + r * Math.sin(a)]); } for (let k = 0; k <= 10; k++) { const a = Math.PI / 2 + Math.PI * k / 10; o.push([x0 + r + r * Math.cos(a), y + r * Math.sin(a)]); } return o; }
+  function fante(p, S) {
+    const F = S.fante, z = zone(p, S), r = rng(p.nm), res = [];
+    for (let y = z.y0 + F.w / 2; y <= z.y1 - F.w / 2; y += F.pitch) {
+      let x = z.x0 + r() * F.gmax;
+      while (true) { const L = F.lmin + r() * (F.lmax - F.lmin); if (x + L > z.x1) break; res.push(stadium(x, x + L, y, F.w)); x += L + F.gmin + r() * (F.gmax - F.gmin); }
+    }
+    return res;
+  }
+  function dxfPattern(p, S, shapes, elZone) {
+    if (!shapes || !shapes.length) return [];
+    const b = bbox(shapes.flat()), bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+    const tgt = p.dxfMode === "per panou" ? zone(p, S) : elZone;
+    const tw = tgt.x1 - tgt.x0, th = tgt.y1 - tgt.y0, fit = p.dxfFit || "încadrat";
+    // umple = scară egală, acoperă toată zona (ce iese din panou se elimină); încadrat = încape tot; întins = scări diferite pe X și Y
+    const sx = fit === "întins" ? tw / bw : fit === "umple" ? Math.max(tw / bw, th / bh) : Math.min(tw / bw, th / bh), sy = fit === "întins" ? th / bh : sx;
+    const ox = tgt.x0 + (tw - bw * sx) / 2, oy = tgt.y0 + (th - bh * sy) / 2;
+    const z = zone(p, S, -5), res = [];
+    for (const s of shapes) { const t = s.map(([x, y]) => [ox + (x - b.x0) * sx, oy + (y - b.y0) * sy]); if (t.every(([x, y]) => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1)) res.push(t); }
+    return res;
+  }
+  const bbox = pts => pts.reduce((b, [x, y]) => ({ x0: Math.min(b.x0, x), y0: Math.min(b.y0, y), x1: Math.max(b.x1, x), y1: Math.max(b.y1, y) }), { x0: 1e18, y0: 1e18, x1: -1e18, y1: -1e18 });
+  function patternFor(p, S, ctx, elZone) {
+    if (p.plate) return p.sl;
+    if (p.model === "plin") return [];
+    if (p.model === "fante") return fante(p, S);
+    if (p.model === "dxf") return dxfPattern(p, S, ctx.shapes(p.dxf), elZone);
+    return waves(p, S);
+  }
+  const perim = pts => pts.reduce((s, p, i) => s + Math.hypot(p[0] - pts[(i + 1) % pts.length][0], p[1] - pts[(i + 1) % pts.length][1]), 0);
+
+  /* ---------- optimizare bare (cu resturi din stoc) ---------- */
+  function optimize(pieces, S, offcuts = []) {
+    const K = S.kerf, B = S.bar, tooLong = pieces.filter(p => p.len + K > B), ok = pieces.filter(p => p.len + K <= B);
+    const oc = offcuts.map((o, i) => ({ len: o.len, oi: i, p: [], free: o.len })).sort((a, b) => a.len - b.len);
+    let rest = [];
+    for (const p of [...ok].sort((a, b) => b.len - a.len)) { const o = oc.find(o => o.free >= p.len + K); if (o) { o.p.push(p); o.free -= p.len + K; } else rest.push(p); }
+    let best = null, seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let t = 0; t < 400; t++) {
+      const ps = t === 0 ? [...rest].sort((a, b) => b.len - a.len) : [...rest].sort(() => rnd() - .5), bars = [];
+      for (const p of ps) { let bi = -1, bf = 1e9; bars.forEach((b, i) => { const f = b.free - p.len - K; if (f >= 0 && f < bf) { bf = f; bi = i; } }); if (bi < 0) bars.push({ p: [p], free: B - p.len - K }); else { bars[bi].p.push(p); bars[bi].free -= p.len + K; } }
+      const key = bars.length * 1e7 - Math.max(0, ...bars.map(b => b.free));
+      if (!best || key < best.key) best = { key, bars };
+      if (t > 60 && best.bars.length * B - rest.reduce((s, p) => s + p.len, 0) < B * .15) break;
+    }
+    const bars = best ? best.bars : []; bars.forEach(b => b.p.sort((a, c) => c.len - a.len));
+    return { bars, used: oc.filter(o => o.p.length), tooLong };
+  }
+
+  /* ---------- nesting (MaxRects) ---------- */
+  class Bin {
+    constructor(W, H) { this.W = W; this.H = H; this.free = [{ x: 0, y: 0, w: W, h: H }]; this.used = []; }
+    fit(w, h) { let best = null; for (const f of this.free) for (const [rw, rh, rot] of [[w, h, 0], [h, w, 1]]) if (rw <= f.w && rh <= f.h) { const s = Math.min(f.w - rw, f.h - rh); if (!best || s < best.s) best = { x: f.x, y: f.y, w: rw, h: rh, rot, s }; } return best; }
+    place(r) {
+      const nf = [];
+      for (const f of this.free) {
+        if (r.x >= f.x + f.w || r.x + r.w <= f.x || r.y >= f.y + f.h || r.y + r.h <= f.y) { nf.push(f); continue; }
+        if (r.x > f.x) nf.push({ x: f.x, y: f.y, w: r.x - f.x, h: f.h }); if (r.x + r.w < f.x + f.w) nf.push({ x: r.x + r.w, y: f.y, w: f.x + f.w - r.x - r.w, h: f.h });
+        if (r.y > f.y) nf.push({ x: f.x, y: f.y, w: f.w, h: r.y - f.y }); if (r.y + r.h < f.y + f.h) nf.push({ x: f.x, y: r.y + r.h, w: f.w, h: f.y + f.h - r.y - r.h });
+      }
+      this.free = nf.filter((a, i) => !nf.some((b, j) => j !== i && a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h && (j < i || a.x !== b.x || a.y !== b.y || a.w !== b.w || a.h !== b.h)));
+      this.used.push(r);
+    }
+  }
+  function nest(parts, formats, stock, sp) {
+    const left = { ...stock }, sheets = [], bad = [];
+    for (const p of [...parts].sort((a, b) => b.w * b.h - a.w * a.h)) {
+      let done = false;
+      for (const sh of sheets) { const r = sh.bin.fit(p.w + sp, p.h + sp); if (r) { sh.bin.place(r); sh.items.push({ p, ...r }); done = true; break; } }
+      if (done) continue;
+      const c = formats.filter(f => new Bin(f.w - sp, f.h - sp).fit(p.w + sp, p.h + sp));
+      if (!c.length) { bad.push(p); continue; }
+      c.sort((a, b) => ((left[b.id] || 0) > 0) - ((left[a.id] || 0) > 0) || a.w * a.h - b.w * b.h);
+      const f = c[0], st = (left[f.id] || 0) > 0; if (st) left[f.id]--;
+      const bin = new Bin(f.w - sp, f.h - sp), r = bin.fit(p.w + sp, p.h + sp); bin.place(r);
+      sheets.push({ f, stock: st, bin, items: [{ p, ...r }] });
+    }
+    return { sheets, bad };
+  }
+
+  /* ---------- DXF scriere / citire ---------- */
+  const ascii = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\x20-\x7e]/g, "");
+  function dxfWrite(ents) {
+    const o = ["0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1009", "9", "$INSUNITS", "70", "4", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES"];
+    for (const e of ents) {
+      if (e.t === "p") { o.push("0", "POLYLINE", "8", e.l, "62", String(e.c || 7), "66", "1", "70", e.open ? "0" : "1", "10", "0", "20", "0", "30", "0"); for (const [x, y] of e.pts) o.push("0", "VERTEX", "8", e.l, "10", x.toFixed(3), "20", y.toFixed(3), "30", "0"); o.push("0", "SEQEND", "8", e.l); }
+      else o.push("0", "TEXT", "8", e.l, "62", "2", "10", e.x.toFixed(2), "20", e.y.toFixed(2), "30", "0", "40", String(e.h), "1", ascii(e.s));
+    }
+    o.push("0", "ENDSEC", "0", "EOF"); return o.join("\r\n");
+  }
+  function arcPts(cx, cy, r, a0, a1, ccw = true) { let d = a1 - a0; if (ccw && d <= 0) d += 2 * Math.PI; if (!ccw && d >= 0) d -= 2 * Math.PI; const n = Math.max(6, Math.ceil(Math.abs(d) * r / 3)); return Array.from({ length: n + 1 }, (_, i) => [cx + r * Math.cos(a0 + d * i / n), cy + r * Math.sin(a0 + d * i / n)]); }
+  function bulgePts(p1, p2, b) { if (!b) return [p1]; const th = 4 * Math.atan(b), c = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), r = c / (2 * Math.sin(th / 2)), mx = (p1[0] + p2[0]) / 2, my = (p1[1] + p2[1]) / 2, d = r * Math.cos(th / 2), ux = (p2[0] - p1[0]) / c, uy = (p2[1] - p1[1]) / c, cx = mx - uy * d * Math.sign(b) * Math.sign(r), cy = my + ux * d * Math.sign(b) * Math.sign(r); const a0 = Math.atan2(p1[1] - cy, p1[0] - cx), a1 = Math.atan2(p2[1] - cy, p2[0] - cx); return arcPts(cx, cy, Math.abs(r), a0, a1, b > 0).slice(0, -1); }
+  function dxfRead(text) {
+    const L = text.split(/\r?\n/).map(s => s.trim()), g = []; for (let i = 0; i + 1 < L.length; i += 2) g.push([+L[i], L[i + 1]]);
+    let i = g.findIndex(([c, v]) => c === 2 && v === "ENTITIES"); if (i < 0) i = 0;
+    const closed = [], open = [];
+    const ent = () => { const o = { t: g[i][1], c: [] }; i++; while (i < g.length && g[i][0] !== 0) { o.c.push(g[i]); i++; } return o; };
+    while (i < g.length) {
+      if (g[i][0] !== 0) { i++; continue; }
+      const t = g[i][1]; if (t === "ENDSEC") break;
+      const e = ent(), val = k => +((e.c.find(x => x[0] === k) || [])[1] || 0), all = k => e.c.filter(x => x[0] === k).map(x => +x[1]);
+      if (t === "LWPOLYLINE") { const pts = []; let cur = null; for (const [c, v] of e.c) { if (c === 10) { cur = [+v, 0, 0]; pts.push(cur); } else if (c === 20 && cur) cur[1] = +v; else if (c === 42 && cur) cur[2] = +v; } const cl = (val(70) & 1) === 1; const out = []; pts.forEach((p, k) => { const q = pts[(k + 1) % pts.length]; if (k < pts.length - 1 || cl) out.push(...bulgePts([p[0], p[1]], [q[0], q[1]], p[2])); else out.push([p[0], p[1]]); }); (cl ? closed : open).push(out); }
+      else if (t === "POLYLINE") { const cl = (val(70) & 1) === 1, pts = []; while (i < g.length && g[i][1] === "VERTEX") { const v = ent(); const f = k => +((v.c.find(x => x[0] === k) || [])[1] || 0); pts.push([f(10), f(20), f(42)]); } if (i < g.length && g[i][1] === "SEQEND") ent(); const out = []; pts.forEach((p, k) => { const q = pts[(k + 1) % pts.length]; if (k < pts.length - 1 || cl) out.push(...bulgePts([p[0], p[1]], [q[0], q[1]], p[2])); else out.push([p[0], p[1]]); }); (cl ? closed : open).push(out); }
+      else if (t === "LINE") open.push([[val(10), val(20)], [val(11), val(21)]]);
+      else if (t === "ARC") open.push(arcPts(val(10), val(20), val(40), val(50) * Math.PI / 180, val(51) * Math.PI / 180, true));
+      else if (t === "CIRCLE") closed.push(arcPts(val(10), val(20), val(40), 0, 2 * Math.PI * .999, true));
+      else if (t === "SPLINE") { const fx = all(11), fy = all(21), cx = all(10), cy = all(20), xs = fx.length ? fx : cx, ys = fx.length ? fy : cy; const pts = xs.map((x, k) => [x, ys[k]]); ((val(70) & 1) ? closed : open).push(pts); }
+      else if (t === "ELLIPSE") { const cx = val(10), cy = val(20), mx = val(11), my = val(21), ra = val(40), a0 = val(41), a1 = val(42) || 2 * Math.PI, R = Math.hypot(mx, my), rot = Math.atan2(my, mx), n = 48, pts = []; for (let k = 0; k <= n; k++) { const a = a0 + (a1 - a0) * k / n; const x = R * Math.cos(a), y = R * ra * Math.sin(a); pts.push([cx + x * Math.cos(rot) - y * Math.sin(rot), cy + x * Math.sin(rot) + y * Math.cos(rot)]); } (Math.abs(a1 - a0 - 2 * Math.PI) < 1e-3 ? closed : open).push(pts); }
+    }
+    // înlănțuire segmente deschise
+    const key = p => `${Math.round(p[0] * 20)},${Math.round(p[1] * 20)}`, segs = open.filter(s => s.length > 1), used = new Set();
+    for (let s0 = 0; s0 < segs.length; s0++) {
+      if (used.has(s0)) continue; used.add(s0); let loop = [...segs[s0]], grow = true;
+      while (grow) { grow = false; const end = key(loop[loop.length - 1]); for (let j = 0; j < segs.length; j++) { if (used.has(j)) continue; const s = segs[j]; if (key(s[0]) === end) { loop.push(...s.slice(1)); used.add(j); grow = true; break; } if (key(s[s.length - 1]) === end) { loop.push(...[...s].reverse().slice(1)); used.add(j); grow = true; break; } } }
+      if (key(loop[0]) === key(loop[loop.length - 1]) && loop.length > 3) closed.push(loop.slice(0, -1));
+    }
+    // elimină conturul panoului / ramele: orice contur care cuprinde cel puțin 2 alte contururi
+    if (closed.length > 1) { const bs = closed.map(bbox), inn = (c, b) => c.x0 >= b.x0 - .01 && c.y0 >= b.y0 - .01 && c.x1 <= b.x1 + .01 && c.y1 <= b.y1 + .01;
+      const drop = new Set(bs.map((b, k) => bs.filter((c, j) => j !== k && inn(c, b)).length >= 2 ? k : -1).filter(k => k >= 0));
+      return closed.filter((_, k) => !drop.has(k)); }
+    return closed;
+  }
+
+  /* ---------- ZIP (fără compresie) ---------- */
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = t[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }; })();
+  function zip(files) {
+    const enc = new TextEncoder(), parts = [], cd = []; let off = 0; const now = new Date(), dt = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)), dd = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate());
+    for (const [name, data] of files) {
+      const d = typeof data === "string" ? enc.encode(data) : data, n = enc.encode(name), crc = CRC(d), h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(10, dt, true); h.setUint16(12, dd, true); h.setUint32(14, crc, true); h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, n.length, true);
+      parts.push(new Uint8Array(h.buffer), n, d);
+      const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(12, dt, true); c.setUint16(14, dd, true); c.setUint32(16, crc, true); c.setUint32(20, d.length, true); c.setUint32(24, d.length, true); c.setUint16(28, n.length, true); c.setUint32(42, off, true);
+      cd.push(new Uint8Array(c.buffer), n); off += 30 + n.length + d.length;
+    }
+    const cdl = cd.reduce((s, a) => s + a.length, 0), e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cdl, true); e.setUint32(16, off, true);
+    return new Blob([...parts, ...cd, new Uint8Array(e.buffer)], { type: "application/zip" });
+  }
+
+  return { TYPES, defs, build, outline, tabPos, patternFor, zone, optimize, nest, Bin, dxfWrite, dxfRead, zip, perim, bbox, td, kgmK, ascii };
+})();
