@@ -414,6 +414,7 @@ function vSettings() {
    ${num("prindere~w", "Plăcuță prindere – lățime", s.prindere.w, "mm")}${num("prindere~h", "Plăcuță prindere – înălțime", s.prindere.h, "mm")}${num("prindere~t", "Plăcuță prindere – grosime", s.prindere.t, "mm")}${num("prindere~hole", "Gaură diblu", s.prindere.hole, "mm")}
    ${Object.keys(s.ancPer).map(k => num("ancPer~" + k, "Ancore / " + k, s.ancPer[k], "buc")).join("")}</div></div>
    <div class="card"><h3>Backup</h3><p class="note">Datele stau în acest telefon/calculator. Fă periodic un backup și păstrează-l (ex. pe Google Drive).</p><div class="bar"><button class="pri" data-dl="backup">Descarcă backup complet (.json)</button><label class="btn" for="bkUp">Restaurează din backup</label><input type="file" id="bkUp" accept=".json" hidden><button class="del" id="resetSet">Readu setările implicite</button></div>
+   <h3 style="margin-top:12px">Versiune</h3><div class="bar"><span>Versiunea instalată: <b>${esc(window.MC_VERSION || "")}</b></span><button id="updChk">Verifică actualizări</button></div>
    <h3 style="margin-top:12px">Dubluri</h3><p class="note">Șterge proiectele identice (același număr, client și aceleași elemente) și clienții cu același nume, păstrând câte unul.</p><div class="bar"><button id="dedupe">Curăță dublurile</button></div></div>`;
 }
 
@@ -612,6 +613,7 @@ document.addEventListener("click", e => {
   if (id === "copyPr") copy($("aiPr").value);
   if (id === "waCopy") copy($("waT").value);
   if (id === "dlgClose") $("dlg").close();
+  if (id === "updChk") { if (window.MC_ELECTRON && window.MC_ELECTRON.checkUpdate) window.MC_ELECTRON.checkUpdate(); else if (window.MC_CHECK_UPDATE) window.MC_CHECK_UPDATE(); }
   if (id === "dedupe") {
     const sig = p2 => JSON.stringify([p2.nr, p2.clientName, p2.title, p2.els.map(e => { const o = { ...e }; delete o.id; return o; })]);
     const seen = new Set(), before = ST.projects.length; ST.projects = ST.projects.filter(p2 => { const k = sig(p2); if (seen.has(k)) return false; seen.add(k); return true; });

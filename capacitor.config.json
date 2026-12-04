@@ -1,1 +1,14 @@
-{ "appId": "ro.metcon.garduri", "appName": "Garduri METCON", "webDir": "dist", "android": { "allowMixedContent": false } }
+{
+ "appId": "ro.metcon.garduri",
+ "appName": "Garduri METCON",
+ "webDir": "dist",
+ "android": {
+  "allowMixedContent": false
+ },
+ "plugins": {
+  "CapacitorUpdater": {
+   "autoUpdate": false,
+   "appReadyTimeout": 15000
+  }
+ }
+}

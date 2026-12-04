@@ -20,7 +20,9 @@ jobs:
         run: |
           V="v$(node -p "require('./package.json').version")"
           if ! git ls-remote --exit-code --tags origin "refs/tags/$V" >/dev/null; then git tag "$V" && git push origin "$V"; fi
-          gh release view "$V" >/dev/null 2>&1 || gh release create "$V" --draft --title "$V" --notes "Configurator garduri METCON $V"
+          N="native: $(node -p "require('./package.json').nativeVersion || 1")"
+          gh release view "$V" >/dev/null 2>&1 || gh release create "$V" --draft --title "$V" --notes "$(git log -1 --pretty=%s)
+          $N"
       - name: Construiește instalatorul .exe și îl publică în Releases
         run: npx electron-builder --win nsis --publish always
         env:
@@ -58,8 +60,10 @@ jobs:
         env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
         run: |
           V="v${{ steps.ver.outputs.v }}"
-          cp android/app/build/outputs/apk/debug/app-debug.apk "Garduri-METCON-${V}.apk"
-          gh release upload "$V" "Garduri-METCON-${V}.apk" --clobber
+          APK=android/app/build/outputs/apk/release/app-release.apk; [ -f "$APK" ] || APK=android/app/build/outputs/apk/debug/app-debug.apk
+          cp "$APK" "Garduri-METCON-${V}.apk"
+          (cd dist && zip -qr "../web-${V#v}.zip" .)
+          gh release upload "$V" "Garduri-METCON-${V}.apk" "web-${V#v}.zip" --clobber
           gh release edit "$V" --draft=false --latest
       - uses: actions/upload-artifact@v4
         with:

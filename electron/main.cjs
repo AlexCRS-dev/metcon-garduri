@@ -32,14 +32,21 @@ app.whenReady().then(() => {
   ipcMain.handle("app-version", () => app.getVersion());
   create();
   // actualizări automate din GitHub Releases (doar în aplicația instalată)
+  let manual = false;
+  ipcMain.handle("check-update", () => { manual = true; if (updater) updater.checkForUpdates().catch(e => dialog.showMessageBox(win, { message: "Nu pot verifica actualizările: " + e.message })); else dialog.showMessageBox(win, { message: "Verificarea actualizărilor merge doar în aplicația instalată." }); });
+  let updater = null;
   if (app.isPackaged) {
     try {
-      const { autoUpdater } = require("electron-updater");
-      autoUpdater.on("update-downloaded", async info => {
-        const r = await dialog.showMessageBox(win, { type: "info", buttons: ["Repornește acum", "Mai târziu"], title: "Actualizare", message: `Versiunea ${info.version} e gata de instalare.` });
-        if (r.response === 0) autoUpdater.quitAndInstall();
+      updater = require("electron-updater").autoUpdater; updater.autoDownload = false;
+      updater.on("update-available", async info => {
+        const r = await dialog.showMessageBox(win, { type: "info", buttons: ["Actualizează acum", "Mai târziu"], defaultId: 0, title: "Actualizare disponibilă", message: `Versiunea ${info.version} e disponibilă (ai ${app.getVersion()}).`, detail: "Se descarcă în fundal; după aceea aplicația repornește singură." });
+        if (r.response === 0) updater.downloadUpdate();
       });
-      autoUpdater.checkForUpdates().catch(() => {});
+      updater.on("update-not-available", () => { if (manual) dialog.showMessageBox(win, { message: `Ai ultima versiune (${app.getVersion()}).` }); manual = false; });
+      updater.on("download-progress", p => win && win.setProgressBar(p.percent / 100));
+      updater.on("update-downloaded", () => { win && win.setProgressBar(-1); updater.quitAndInstall(true, true); });
+      updater.on("error", e => { if (manual) dialog.showMessageBox(win, { message: "Actualizarea nu a reușit: " + (e && e.message) }); manual = false; });
+      setTimeout(() => updater.checkForUpdates().catch(() => {}), 3000);
     } catch (e) {}
   }
 });
