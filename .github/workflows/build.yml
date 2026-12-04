@@ -14,11 +14,13 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run build
-      - name: Etichetă de versiune (v + versiunea din package.json)
+      - name: Etichetă de versiune și versiune nepublicată (draft)
         shell: bash
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
         run: |
           V="v$(node -p "require('./package.json').version")"
           if ! git ls-remote --exit-code --tags origin "refs/tags/$V" >/dev/null; then git tag "$V" && git push origin "$V"; fi
+          gh release view "$V" >/dev/null 2>&1 || gh release create "$V" --draft --title "$V" --notes "Configurator garduri METCON $V"
       - name: Construiește instalatorul .exe și îl publică în Releases
         run: npx electron-builder --win nsis --publish always
         env:
@@ -58,6 +60,7 @@ jobs:
           V="v${{ steps.ver.outputs.v }}"
           cp android/app/build/outputs/apk/debug/app-debug.apk "Garduri-METCON-${V}.apk"
           gh release upload "$V" "Garduri-METCON-${V}.apk" --clobber
+          gh release edit "$V" --draft=false --latest
       - uses: actions/upload-artifact@v4
         with:
           name: android

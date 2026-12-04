@@ -75,15 +75,19 @@ dialog::backdrop{background:#0008}
 #pdfStage{position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#1d2124}
 .empty{padding:28px;text-align:center;color:var(--mut)}
 .hide{display:none!important}
+@media(max-width:600px){.apptitle{display:none}.top{padding:8px 10px}.gnav a{padding:6px 8px;font-size:14px}
+ .phead{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-top:6px}.phead .f{flex:none!important;min-width:0}.phead input,.phead select{padding:6px 8px;min-height:36px}
+ .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;margin-top:8px}.kpi b{font-size:19px!important}.kpi.big b{font-size:22px!important}.kpi span{font-size:11px;line-height:1.2;display:block}
+ .draw{padding:4px 8px}#syncBtn{padding:4px 8px;font-size:12px}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
-.pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;max-height:70vh;overflow:auto}.pk{display:flex;flex-direction:column;gap:4px;padding:4px;text-align:left;font-weight:500}.pk img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:4px;background:#ddd}.pk.on{outline:3px solid #2f8cff}
+.pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;max-height:70vh;overflow:auto}.pk{display:flex;flex-direction:column;gap:4px;padding:4px;text-align:left;font-weight:500}.pk img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:4px;background:#ddd}.pk.on{outline:3px solid #2f8cff}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <div class="top">
-  <div class="brand"><b style="display:flex;align-items:center;gap:12px"><img src="logo-alb.svg" alt="METCON STEEL GROUP" style="height:34px;width:auto">CONFIGURATOR GARDURI ȘI PORȚI</b>
+  <div class="brand"><b style="display:flex;align-items:center;gap:12px"><img src="logo-alb.svg" alt="METCON STEEL GROUP" style="height:34px;width:auto"><span class="apptitle">CONFIGURATOR GARDURI ȘI PORȚI</span></b>
     <nav class="gnav" id="gnav"><a href="#proiecte">Proiecte</a><a href="#modele">Modele</a><a href="#clienti">Clienți</a><a href="#catalog">Catalog și stoc</a><a href="#setari">Setări</a></nav></div>
   <div id="phead"></div>
 </div>
