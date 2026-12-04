@@ -1,7 +1,7 @@
 name: Construire aplicații
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: write
@@ -32,6 +32,8 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx cap sync android
+      - id: ver
+        run: echo "v=$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
       - name: Cheia de semnare
         if: ${{ env.KS != '' }}
         env: { KS: "${{ secrets.ANDROID_KEYSTORE_B64 }}" }
@@ -40,7 +42,7 @@ jobs:
         working-directory: android
         env:
           VERSION_CODE: ${{ github.run_number }}
-          VERSION_NAME: ${{ github.ref_type == 'tag' && github.ref_name || '1.0.0' }}
+          VERSION_NAME: ${{ steps.ver.outputs.v }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}

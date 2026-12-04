@@ -19,7 +19,7 @@ Date local-first, cu sincronizare în cloud (Firebase) între PC și telefon.
    `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 
 ## Versiune nouă
-Mărește `version` în `package.json`, apoi `git tag v1.0.1 && git push --tags`.
+Mărește `version` în `package.json` și urcă pe `main`.
 GitHub construiește instalatorul Windows (publicat în Releases → aplicațiile instalate se actualizează singure)
 și fișierul `.aab` pentru Play Console (Actions → ultima rulare → Artifacts).
 

@@ -55,7 +55,8 @@
       {
         "provider": "github",
         "owner": "AlexCRS-dev",
-        "repo": "metcon-garduri"
+        "repo": "metcon-garduri",
+        "releaseType": "release"
       }
     ]
   }
