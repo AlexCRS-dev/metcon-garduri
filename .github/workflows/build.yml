@@ -27,6 +27,7 @@ jobs:
         with: { name: windows-installer, path: "release/*.exe" }
 
   android:
+    needs: windows
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -51,6 +52,12 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: chmod +x gradlew && ./gradlew --stacktrace assembleDebug assembleRelease bundleRelease
+      - name: Pune APK-ul la Releases (descărcare ușoară de pe telefon)
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: |
+          V="v${{ steps.ver.outputs.v }}"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "Garduri-METCON-${V}.apk"
+          gh release upload "$V" "Garduri-METCON-${V}.apk" --clobber
       - uses: actions/upload-artifact@v4
         with:
           name: android
