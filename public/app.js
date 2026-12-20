@@ -154,7 +154,12 @@ function render() {
   document.querySelectorAll("#gnav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + VIEW));
   document.querySelectorAll("#pnav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + VIEW));
   $("pnav").classList.toggle("hide", !inP); $("drawWrap").classList.toggle("hide", !inP);
-  if (inP) { compute(p); renderHead(); setFront(); }
+  if (inP) {
+    // o eroare de calcul nu are voie să lase aplicația albă: arătăm mesajul, iar Setările rămân accesibile din meniu
+    try { compute(p); } catch (err) { console.error(err); $("phead").innerHTML = ""; $("drawWrap").classList.add("hide");
+      $("view").innerHTML = `<div class="card"><div class="warn">Calculul proiectului a dat eroare (${esc(err && err.message || err)}). Verifică valorile din Setări → Reguli de fabricație și din elementele proiectului.</div></div>`; afterRender(); return; }
+    renderHead(); setFront();
+  }
   else $("phead").innerHTML = "";
   const fn = { configurator: vConfig, debitare: vCuts, tabla: vSheets, costuri: vCosts, oferta: vOffer, productie: vProd, comanda: vOrder, randari: vRender, fisiere: vFiles, contract: vContract, proiecte: vProjects, modele: vModels, clienti: vClients, catalog: vCatalog, setari: vSettings }[VIEW];
   $("view").innerHTML = fn ? fn() : "";
@@ -549,7 +554,9 @@ function setPath(o, pth, v) { const ks = pth.split("~"); for (let i = 0; i < ks.
 const valOf = t => t.type === "checkbox" ? t.checked : t.type === "number" ? (t.value === "" ? null : +t.value) : t.value;
 let rT; const soft = () => { clearTimeout(rT); rT = setTimeout(softUpdate, 200); };
 function softUpdate() {
-  const p = curP(); if (!p) return; compute(p); p.lastPrice = R.price; save();
+  const p = curP(); if (!p) return;
+  try { compute(p); } catch (err) { console.error(err); toast("Eroare de calcul – verifică valorile introduse"); return; }
+  p.lastPrice = R.price; save();
   const k = $("kpis"); if (k) k.innerHTML = kpis();
   setFront();
   R.els.forEach((b, i) => { const r = $("res" + i), w = $("warn" + i); if (r) r.innerHTML = resLine(b); if (w) w.innerHTML = b.warn.map(x => `<div class="warn">${esc(x)}</div>`).join(""); });
@@ -573,7 +580,7 @@ document.addEventListener("change", e => {
     applyModel(e2, m); save(); compute(curP()); render(); return; }
   if (t.dataset.p === "status") { const p = curP(); if (["montat", "încasat"].includes(t.value)) learn(p); save(); }
   if (t.dataset.p === "clientName") { const p = curP(), v = t.value.trim(); if (v && !ST.clients.some(c => c.name === v)) { const c = { id: uid(), name: v }; ST.clients.push(c); p.clientId = c.id; save(); toast("Client nou adăugat: " + v); } }
-  if (t.dataset.s || t.dataset.c) { if (curP()) compute(curP()); }
+  if (t.dataset.s || t.dataset.c) { if (curP()) try { compute(curP()); } catch (err) { console.error(err); } }
   if (t.id === "fUp") uploadFiles(t.files, $("fKind").value).then(() => { t.value = ""; });
   if (t.id === "pdfUp") importPdf(t.files[0]);
   if (t.id === "logoUp") { const r = new FileReader(); r.onload = () => { S().logo = r.result; save(); render(); }; r.readAsDataURL(t.files[0]); }
