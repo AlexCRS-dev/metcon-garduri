@@ -3,6 +3,8 @@ window.MC_GEOM = (() => {
   const D = window.MC_DATA;
   const td = k => { const [a, b, t] = String(k).split("x").map(Number); return { a, b, t }; };
   const kgmK = k => { const d = td(k); return D.kgm(d.a, d.b, d.t); };
+  // valoare pozitivă sau rezerva: un câmp gol (null) sau 0 în setări nu are voie să blocheze calculul
+  const pos = (v, d) => (Number.isFinite(+v) && +v > 0 ? +v : d);
 
   /* ---------- definiția tipurilor de elemente ---------- */
   // [cheie, etichetă, tip, implicit, opțiuni/ajutor]
@@ -132,7 +134,11 @@ window.MC_GEOM = (() => {
       out.dimTxt = `aprox. ${Math.round(e.L / 10) * 10} × ${H} mm${q > 1 ? ` / bucată (${q} buc.)` : ""}`;
     }
     if (e.t === "stalpi") {
-      const T = td(e.prof).a, S2 = td(e.stalp).a, N = Math.max(1, Math.ceil(e.Ltot / e.imax)), ia = e.Ltot / N, Lp = Math.floor(ia - S2 - 2 * e.jp), H = +e.H;
+      // interax gol / 0 / foarte mic ar da mii de panouri (sau infinit) și ar bloca aplicația
+      const IMIN = 300, imax = +e.imax > 0 ? Math.max(IMIN, +e.imax) : 2000;
+      if (!(+e.imax > 0)) out.warn.push("Completează interaxul maxim – calculul folosește provizoriu 2000 mm.");
+      else if (+e.imax < IMIN) out.warn.push(`Interaxul maxim e prea mic – calculul folosește minimum ${IMIN} mm.`);
+      const T = td(e.prof).a, S2 = td(e.stalp).a, N = Math.max(1, Math.ceil(e.Ltot / imax)), ia = e.Ltot / N, Lp = Math.floor(ia - S2 - 2 * e.jp), H = +e.H;
       const postL = +e.garda + H + 50 + (e.montaj === "îngropat" ? +e.ingr : -(+ctx.matT(e.placaMat)));
       pc(e.stalp, postL, "stâlp", "90/90", N + 1);
       pc(e.prof, Lp, "GS oriz.", "45/45", 2 * N); pc(e.prof, H, "GS montant", "45/45", 2 * N);
@@ -158,7 +164,7 @@ window.MC_GEOM = (() => {
   }
 
   /* ---------- urechi ---------- */
-  function tabPos(len, S) { const t = S.tab, body = len - 2 * t.d, last = body - t.first - t.l, n = Math.max(2, Math.ceil((last - t.first) / t.step) + 1), st = (last - t.first) / (n - 1); return Array.from({ length: n }, (_, k) => t.d + t.first + k * st); }
+  function tabPos(len, S) { const t = S.tab, step = pos(t.step, D.settings.tab.step), body = len - 2 * t.d, last = body - t.first - t.l, n = Math.max(2, Math.ceil((last - t.first) / step) + 1), st = (last - t.first) / (n - 1); return Array.from({ length: n }, (_, k) => t.d + t.first + k * st); }
   function outline(w, h, S) {
     const d = S.tab.d, L = S.tab.l, p = [[d, d]];
     for (const s of tabPos(w, S)) p.push([s, d], [s, 0], [s + L, 0], [s + L, d]); p.push([w - d, d]);
@@ -177,7 +183,7 @@ window.MC_GEOM = (() => {
     for (let i = 0; i < nw; i++) {
       const yc = z0 + (i + .5) * (z1 - z0) / nw, ph = p.ph * i, yf = x => yc + A * Math.sin(2 * Math.PI * x / p.lam + ph);
       const wf = x => W.wmin + (wm - W.wmin) * Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, (x - xa) / (xb - xa)))), .7);
-      const L = xb - xa, k = Math.max(1, Math.ceil(L / W.seg)), cuts = [xa];
+      const L = xb - xa, k = Math.max(1, Math.ceil(L / pos(W.seg, D.settings.wave.seg))), cuts = [xa];
       for (let j = 1; j < k; j++) { const xc = xa + j * L / k, sl = yf(xc + .5) - yf(xc - .5), gx = (W.bridge + .4) * Math.hypot(1, sl); cuts.push(xc - gx / 2, xc + gx / 2); }
       cuts.push(xb);
       for (let j = 0; j < k; j++) res.push(seg(cuts[2 * j], cuts[2 * j + 1], yf, wf, j === 0, j === k - 1));
@@ -194,10 +200,11 @@ window.MC_GEOM = (() => {
   function rng(str) { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296; }
   function stadium(x0, x1, y, w) { const r = w / 2, o = []; for (let k = 0; k <= 10; k++) { const a = -Math.PI / 2 + Math.PI * k / 10; o.push([x1 - r + r * Math.cos(a), y + r * Math.sin(a)]); } for (let k = 0; k <= 10; k++) { const a = Math.PI / 2 + Math.PI * k / 10; o.push([x0 + r + r * Math.cos(a), y + r * Math.sin(a)]); } return o; }
   function fante(p, S) {
-    const F = S.fante, z = zone(p, S), r = rng(p.nm), res = [];
-    for (let y = z.y0 + F.w / 2; y <= z.y1 - F.w / 2; y += F.pitch) {
-      let x = z.x0 + r() * F.gmax;
-      while (true) { const L = F.lmin + r() * (F.lmax - F.lmin); if (x + L > z.x1) break; res.push(stadium(x, x + L, y, F.w)); x += L + F.gmin + r() * (F.gmax - F.gmin); }
+    const F0 = D.settings.fante, w = pos(S.fante.w, F0.w), pitch = pos(S.fante.pitch, F0.pitch), lmin = pos(S.fante.lmin, F0.lmin), lmax = Math.max(lmin, pos(S.fante.lmax, F0.lmax));
+    const gmin = Math.max(0, +S.fante.gmin || 0), gmax = Math.max(gmin, +S.fante.gmax || 0), z = zone(p, S), r = rng(p.nm), res = [];
+    for (let y = z.y0 + w / 2; y <= z.y1 - w / 2; y += pitch) {
+      let x = z.x0 + r() * gmax;
+      while (true) { const L = lmin + r() * (lmax - lmin); if (x + L > z.x1) break; res.push(stadium(x, x + L, y, w)); x += L + gmin + r() * (gmax - gmin); }
     }
     return res;
   }
