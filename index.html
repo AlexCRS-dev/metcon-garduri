@@ -78,7 +78,8 @@ dialog::backdrop{background:#0008}
 @media(max-width:600px){.apptitle{display:none}.top{padding:8px 10px}.gnav a{padding:6px 8px;font-size:14px}
  .phead{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-top:6px}.phead .f{flex:none!important;min-width:0}.phead input,.phead select{padding:6px 8px;min-height:36px}
  .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;margin-top:8px}.kpi b{font-size:19px!important}.kpi.big b{font-size:22px!important}.kpi span{font-size:11px;line-height:1.2;display:block}
- .draw{padding:4px 8px}#syncBtn{padding:4px 8px;font-size:12px}}
+ .draw{padding:4px 8px;overflow-x:auto;-webkit-overflow-scrolling:touch}.draw svg{width:auto;height:170px;max-height:none;max-width:none}
+ .pick{grid-template-columns:1fr 1fr;gap:6px}.pick button{min-height:44px;font-size:14px;padding:6px 8px}#syncBtn{padding:4px 8px;font-size:12px}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
 .pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;max-height:70vh;overflow:auto}.pk{display:flex;flex-direction:column;gap:4px;padding:4px;text-align:left;font-weight:500}.pk img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:4px;background:#ddd}.pk.on{outline:3px solid #2f8cff}

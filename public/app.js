@@ -126,8 +126,8 @@ function compute(p) {
   if (p.priceOverride) price = +p.priceOverride;
   // repartizare pe elemente
   const share = mode === "m2" ? els.map((e, i) => elArea[i] * (s.pricing.m2[e.type] || 700)) : els.map((e, i) => {
-    const t = e.pieces.reduce((a, x) => a + x.len * ((C().tubes[x.mat] || {}).price || 0) / s.bar, 0), ar = e.panels.reduce((a, q) => a + q.w * q.h / 1e6, 0);
-    if (e.blocked) return 0; const h = Object.entries(e.hw).reduce((a, [k, q]) => a + q * ((ctx.hw(k) || {}).price || 0), 0); return t + ar * 120 + h + elLab[i] * s.cost.omZi + ar * 2 * s.cost.vopsireM2 + 1; });
+    const t = e.pieces.reduce((a, x) => a + x.len * ((C().tubes[x.mat] || {}).price || 0) / s.bar, 0), ar = e.panels.reduce((a, q) => a + q.w * q.h / 1e6, 0), tb = [...e.panels, ...e.plates].reduce((a, q) => { const mt = ctx.mat(q.mat) || { t: 2, leiKg: 7 }; return a + q.w * q.h / 1e6 * mt.t * 7.85 * mt.leiKg; }, 0);
+    if (e.blocked) return 0; const h = Object.entries(e.hw).reduce((a, [k, q]) => a + q * ((ctx.hw(k) || {}).price || 0), 0); return t + tb + h + elLab[i] * s.cost.omZi + ar * 2 * s.cost.vopsireM2 + 1; });
   const shs = share.reduce((a, b) => a + b, 0) || 1; els.forEach((e, i) => e.price = price * share[i] / shs);
   R = { els, pieces, byMat, cuts, parts, nests, tubeLines, sheetLines, hwLines, lines, cost, price, priceAdaos, priceM2, mode, profit: price - cost, steelKg, paintM2, laserM, panArea, totalArea, montZile, labDays };
   return R;
@@ -140,7 +140,7 @@ function frontSVG(r, opt = {}) {
   let x = 0, o = [], postRect = () => { o.push(`<rect x="${x}" y="${H0 - 1850}" width="${post}" height="1850" fill="${bg.con}"/>`); x += post + gap; };
   if (!r.els.length) return "";
   postRect();
-  r.els.forEach((e, i) => {
+  r.els.forEach((e, i) => { for (let rep = 0; rep < (e.type === "racla" ? e.q || 1 : 1); rep++) {
     const yb = e.yb || 0;
     if (e.soclu) o.push(`<rect x="${x - gap}" y="${H0 - e.soclu}" width="${e.W + 2 * gap}" height="${e.soclu}" fill="${bg.con}" opacity=".75"/>`);
     for (const [rx, ry, rw, rh] of e.rects) o.push(`<rect x="${(x + rx).toFixed(1)}" y="${(H0 - (yb + ry + rh)).toFixed(1)}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}" fill="#2f3438"/>`);
@@ -151,9 +151,9 @@ function frontSVG(r, opt = {}) {
       const dim = (xa, xb, y, t) => o.push(`<line x1="${x + xa}" y1="${y}" x2="${x + xb}" y2="${y}" stroke="${cl}" stroke-width="8"/><line x1="${x + xa}" y1="${y - 30}" x2="${x + xa}" y2="${y + 30}" stroke="${cl}" stroke-width="8"/><line x1="${x + xb}" y1="${y - 30}" x2="${x + xb}" y2="${y + 30}" stroke="${cl}" stroke-width="8"/><text x="${x + (xa + xb) / 2}" y="${y - 20}" font-size="${fs}" text-anchor="middle" fill="${cl}" font-family="Barlow, Arial, sans-serif">${t}</text>`);
       const yd = cy - e.H - 60; dim(e.clad, c1, yd, nf(c1 - e.clad)); dim(c1, c2, yd, "C " + nf(c2 - c1)); }
     e.panels.filter(q => e.drawAll || !q.copy).forEach(q => { let d = path(q.out, x + q.bx, yb + q.by, H0); for (const s of q.sl) d += path(s, x + q.bx, yb + q.by, H0); o.push(`<path d="${d}" fill="#383e42" fill-rule="evenodd"/>`); });
-    if (!opt.print) o.push(`<text x="${x + e.W / 2}" y="${H0 + 150}" font-size="130" text-anchor="middle" fill="${bg.mut}" font-family="Barlow, Arial, sans-serif">${i + 1}. ${esc(e.name)}${e.q > 1 ? " ×" + e.q : ""}</text>`);
+    if (!opt.print) o.push(`<text x="${x + e.W / 2}" y="${H0 + 150}" font-size="130" text-anchor="middle" fill="${bg.mut}" font-family="Barlow, Arial, sans-serif">${i + 1}. ${esc(e.name)}${e.type === "racla" && e.q > 1 ? ` (${rep + 1}/${e.q})` : e.q > 1 ? " ×" + e.q : ""}</text>`);
     x += e.W + gap; postRect();
-  });
+  } });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x} ${H0 + (opt.print ? 40 : 200)}"${opt.print ? ` width="${x / 4}" height="${(H0 + 40) / 4}"` : ""}><line x1="0" y1="${H0}" x2="${x}" y2="${H0}" stroke="${bg.mut}" stroke-width="10"/>${o.join("")}</svg>`;
 }
 function setFront() { const w = $("drawWrap"); if (w) w.innerHTML = (frontSVG(R) || '<svg viewBox="0 0 100 4"></svg>').replace("<svg", '<svg id="front" role="img" aria-label="Vedere din față"'); }
@@ -629,13 +629,13 @@ document.addEventListener("click", e => {
   if (d.up) { const i = +d.up; if (i > 0) { [p.els[i - 1], p.els[i]] = [p.els[i], p.els[i - 1]]; save(); render(); } }
   if (d.dl) dl(d.dl);
   if (d.open) { ST.cur = d.open; save(); loadFiles(curP()).then(() => go("configurator")); }
-  if (d.pdup) { const src = ST.projects.find(x => x.id === d.pdup), c = clone(src); c.id = uid(); c.nr = S().nextOffer++; c.status = "ofertă"; c.date = today(); c.prod = { done: {}, consumed: false }; c.comanda = { trimisa: false, primita: false }; c.files = []; ST.projects.push(c); save(); render(); toast("Proiect duplicat"); }
+  if (d.pdup) { const src = ST.projects.find(x => x.id === d.pdup), c = clone(src); c.id = uid(); c.nr = S().nextOffer++; c.status = "ofertă"; c.date = today(); c.prod = { done: {}, consumed: false }; c.comanda = { trimisa: false, primita: false }; c.files = clone(src.files || []); ST.projects.push(c); save(); render(); toast("Proiect duplicat"); }
   if (d.prm) { if (b.dataset.confirm) { ST.projects = ST.projects.filter(x => x.id !== d.prm); if (ST.cur === d.prm) ST.cur = null; save(); render(); } else { b.dataset.confirm = 1; b.textContent = "Sigur?"; } return; }
   if (d.ct) { CATTAB = d.ct; render(); }
   if (d.hwrm) { C().hw.splice(+d.hwrm, 1); save(); render(); }
   if (d.ocrm) { C().stock.offcuts.splice(+d.ocrm, 1); save(); render(); }
   if (d.clrm) { ST.clients.splice(+d.clrm, 1); save(); render(); }
-  if (d.frm) { p.files = p.files.filter(f => f.id !== d.frm); DB.del("files", d.frm); delete FILES[d.frm]; save(); render(); }
+  if (d.frm) { p.files = p.files.filter(f => f.id !== d.frm); if (!ST.projects.some(x => (x.files || []).some(f => f.id === d.frm))) { DB.del("files", d.frm); delete FILES[d.frm]; } save(); render(); }
   if (d.imp) applyImport();
   const id = b.id;
   if (id === "newP") newProject(false);
@@ -647,7 +647,7 @@ document.addEventListener("click", e => {
   if (d.mdrm) { if (b.dataset.confirm) { const rm = ST.models[+d.mdrm]; if (rm && rm.std) (ST.libRemoved = ST.libRemoved || []).push(rm.id); ST.models.splice(+d.mdrm, 1); save(); render(); } else { b.dataset.confirm = 1; b.textContent = "Sigur?"; } return; }
   if (id === "newCl") { ST.clients.push({ id: uid(), name: "Client nou" }); save(); render(); }
   if (id === "ntAdd") { const v = $("ntK").value.trim().replace(/×/g, "x"); if (/^\d+x\d+x[\d.]+$/.test(v)) { const [a, b2, t] = v.split("x").map(Number); C().tubes[v] = { a, b: b2, t, price: +(D.kgm(a, b2, t) * 6 * 5.2 * 1.21).toFixed(2), src: "estimat din preț/kg", supplier: "Stift" }; save(); render(); } else toast("Scrie profilul ca 90x90x3"); }
-  if (id === "nmAdd") { const t = +$("nmT").value, g = $("nmG").value.trim() || "S235"; if (t > 0) { C().mats.push({ id: `${t}-${slug(g)}`, t, grade: g, leiKg: 7.1 }); save(); render(); } }
+  if (id === "nmAdd") { const t = +$("nmT").value, g = $("nmG").value.trim() || "S235"; if (t > 0) { const idm = `${t}-${slug(g)}`; if (C().mats.some(m => m.id === idm)) return toast("Materialul există deja în listă"); C().mats.push({ id: idm, t, grade: g, leiKg: 7.1 }); save(); render(); } }
   if (id === "nhAdd") { const idv = $("nhId").value.trim(); if (!idv) return toast("Completează codul"); C().hw.push({ id: idv, cat: $("nhCat").value, name: $("nhName").value || idv, price: +$("nhPr").value || 0, src: "manual", supplier: "Stift" }); save(); render(); }
   if (id === "ocAdd") { const L = +$("ocL").value; if (L > 0) { C().stock.offcuts.push({ mat: $("ocM").value, len: L, src: "manual" }); save(); render(); } }
   if (id === "consume") consume(p);

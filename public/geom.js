@@ -91,7 +91,7 @@ window.MC_GEOM = (() => {
     racla: { name: "Raclă gard (stâlpi beton)", short: "R", f: [
       ["L", "Lumina între stâlpi (sus)", "mm", null], ["Lj", "Lumina jos (gol = ca sus)", "mm", null], ["decor", "Scădere tencuială decorativă", "mm", null, [0, 2, 5, 6, 7]], ["pr", "Prindere pe parte (nominal)", "mm", 35],
       ["elemPr", "Prindere în stâlp", "sel", "diblu Fischer", ["diblu Fischer", "ancoră cu expandare", "ancoră chimică"]], ["H", "Înălțime raclă", "mm", null],
-      ["soclu", "Înălțime soclu", "mm", null], ["prof", "Profil ramă", "tube", "50x30x2"], ["v", "Valuri", "n", 3], ["A", "Amplitudine val", "mm", 45],
+      ["soclu", "Înălțime soclu", "mm", null], ["gS", "Joc raclă–soclu", "mm", 20], ["prof", "Profil ramă", "tube", "50x30x2"], ["v", "Valuri", "n", 3], ["A", "Amplitudine val", "mm", 45],
       ["np", "Prinderi pe raclă", "n", 4], ["q", "Bucăți identice", "n", 1]] },
     stalpi: { name: "Gard pe stâlpi metalici", short: "GS", f: [
       ["Ltot", "Lungime gard (ax primul – ax ultimul stâlp)", "mm", 10000], ["imax", "Interax maxim", "mm", 2000], ["H", "Înălțime panou", "mm", 1000],
@@ -232,7 +232,7 @@ window.MC_GEOM = (() => {
       for (let i = 0; i < np * q; i++) out.plates.push(plate("Plăcuță prindere", pr.w, pr.h, `${pr.t}-S235`, [[pr.w / 2, pr.holeY, pr.hole / 2]]));
       const fe = +pr.fromEdge || 200; for (const y of [fe, H - fe]) { R(-e.pr, y - 12, e.pr, 25); R(Lr, y - 12, e.pr, 25); }
       DG("ramă", Lr, H, q);
-      out.W = Lr; out.H = H; out.q = q; out.yb = +e.soclu + 20; out.soclu = +e.soclu;
+      out.W = Lr; out.H = H; out.q = q; out.yb = +e.soclu + (Number.isFinite(+e.gS) && e.gS !== null && e.gS !== "" ? Math.max(0, +e.gS) : 20); out.soclu = +e.soclu;
       if (e.elemPr === "ancoră chimică") hw("CHIMIC", 1); else if (e.elemPr === "ancoră cu expandare") hw("CONEXPAND-M10", np * q); else anc("prindere", np * q);
       out.area = (Lr * H * q) / 1e6;
       out.specs = [`${q > 1 ? q + " buc. × " : ""}${Lr} × ${H} mm`, `ramă țeavă ${e.prof.replace(/x/g, "×")} mm`, `prinderi culisante pe stâlpii de beton (${np} pe raclă, la ${+pr.fromEdge || 200} mm de sus și de jos, ${e.elemPr || "diblu Fischer"})`];

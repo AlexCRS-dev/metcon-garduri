@@ -135,3 +135,8 @@ describe("Balamale după greutatea canatului (DECIZII B-3)", () => {
     assert.equal(b.hw["25-315"], 4); assert.equal(b.hw["25-330"], undefined); assert.equal(G.fieldOn(el("batanta2", { tipBal: "balama sus și jos" }), "pivot"), false);
   });
 });
+
+describe("Racla: jocul deasupra soclului (R-3)", () => {
+  test("implicit 20 mm, ca înainte", () => assert.equal(build(el("racla", { soclu: 600 })).yb, 620));
+  test("se poate schimba, și 0 e valid", () => { assert.equal(build(el("racla", { soclu: 600, gS: 50 })).yb, 650); assert.equal(build(el("racla", { soclu: 600, gS: 0 })).yb, 600); });
+});

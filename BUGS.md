@@ -1,6 +1,6 @@
 # Audit bug-uri – Configurator garduri METCON
 
-Auditul: 20.12.2026, pe v1.0.8. Reparațiile: 1.0.9 (P0), 1.0.10 (opțiuni da / nu, cu Alex), 1.0.11 (28.12.2026, după `DECIZII.md`). Totul e pe branch-ul `fix/p0-blocari` (PR #1), **nepublicat**: nimic nu ajunge la aplicațiile instalate până nu se face merge în `main`.
+Auditul: 20.12.2026, pe v1.0.8. Reparațiile: 1.0.9 (P0), 1.0.10 (opțiuni da / nu, cu Alex), 1.0.11 (după `DECIZII.md`) și 1.0.12, toate din 28.12.2026. Publicate prin merge în `main`, cu acordul lui Alex.
 
 Marcaje: ✅ reparat (cu versiunea), ⚠️ reparat parțial, ❓ rămâne de hotărât cu Alex.
 
@@ -15,7 +15,8 @@ Rulare: `node --test test/` (Node, fără dependențe noi).
 | 1.0.8 (audit) | 38 | 23 | 15 |
 | 1.0.9 (P0) | 41 | 34 | 7 |
 | 1.0.10 | 88 | 83 | 5 (AP-1, AP-2) |
-| **1.0.11** | **116** | **116** | **0** |
+| 1.0.11 | 116 | 116 | 0 |
+| **1.0.12** | **118** | **118** | **0** |
 
 **Comanda Familia se reproduce exact:** canatul batantei 1726×1650, poarta mică 721×1650, autoportanta (talpă 4500, ramă sus 3225, montanți 1340, intermediari 1280, diagonala cozii 1850, panouri 993×1278), ramele și panourile raclelor, toate diagonalele din §4, tabla (5 × 1000×2000 + 6 × 1250×2500, 3 din stoc) și țeava 60×60×3 (3 bare, rest 2866).
 
@@ -30,12 +31,16 @@ Rulare: `node --test test/` (Node, fără dependențe noi).
 - **Gard pe stâlpi metalici:** GS-1 minimum 100 mm · GS-2 desen cu toate panourile · GS-3 capac după stâlp și ancorele din câmp · prinderi culisante în loc de urechi, stâlp îngropat / placă de bază / placă de ancorare.
 - **Ofertă:** O-1 doar METCON STEEL GROUP · O-2 finisaj martelat și detaliile din §8 în prompt · O-3 „decupată laser” doar cu decupaje · O-6 fără „null” · O-7 transport doar dacă există.
 
+## Rezolvat în 1.0.12 (28.12.2026)
+
+T-16 proiectul duplicat păstrează fișierele · T-17 material dublu refuzat · T-20 desenul pe telefon se derulează în lateral, butoanele pe 2 coloane · R-2 raclele identice desenate toate · R-3 jocul raclă–soclu e câmp · O-8 repartizarea prețului cu prețul real al tablei.
+
 ## Rămâne de făcut / de hotărât
 
 - **De completat de Alex în Catalog (prețurile sunt 0):** rolă de capăt, primitor, capace și prelungire șină, tijă M8, nit-piuliță M8, conexpand M10. Și: ce conține exact kitul 25-240/XS (atunci aplicația nu mai adaugă separat ce e deja în kit).
 - **De confirmat de Alex:** distanța căruciorului 1 de marginea luminii (pus 100 mm) și distanța minimă D (pus 150 mm); capacitățile reale ale balamalelor Stift 25-314…25-317 (acum valorile prudente din DECIZII).
 - **Setări salvate:** finisajul implicit nou („martelat”) se vede doar la instalări noi. Pe dispozitivele existente se schimbă din Setări → Finisaj implicit.
-- **Nefăcut încă:** T-6 secțiunea „Model” în trei surse, cu galerie și modele generate · T-12 formula punții pe pantă (diferență sub 1 mm, în sigur) · T-16 duplicarea cu fișierele DXF · T-17 id-uri duble la materiale · T-20 vederea din față pe telefon · R-2 / R-3 desenul raclelor identice și al soclului · R-4 racle înclinate și în treaptă · O-4 / O-5 TVA la import și în catalog · O-8 repartizarea prețului · lungimea urechii ca câmp · biblioteca largă de profile · categoriile noi (culisantă pe roți, balustrade, scări – întrebările sunt în `SCARI-BALUSTRADE.md`).
+- **Nefăcut încă:** T-6 secțiunea „Model” în trei surse, cu galerie și modele generate · T-12 formula punții pe pantă (diferență sub 1 mm, în sigur) · R-4 racle înclinate și în treaptă · O-4 / O-5 TVA la import și în catalog · lungimea urechii ca câmp · biblioteca largă de profile · categoriile noi (culisantă pe roți, balustrade, scări – întrebările sunt în `SCARI-BALUSTRADE.md`).
 
 ---
 
@@ -150,11 +155,11 @@ Rulare: `node --test test/` (Node, fără dependențe noi).
 - **T-13. „Lungime bară” goală sau 0.** ✅ 1.0.11. Toate piesele devin „prea lungi” și costul țevii iese 0 lei, fără avertisment pe pagina de costuri.
 - **T-14. „Rest minim păstrat” gol.** ✅ 1.0.11. Aplicația salvează în stoc resturi de câțiva mm.
 - **T-15. Setarea `prindere.fromEdge` (200 mm) nu e folosită nicăieri.** ✅ 1.0.11. Poziția prinderilor nu apare nici în desen, nici în fișă.
-- **T-16. Proiectul duplicat pierde lista de fișiere, dar păstrează trimiterile la DXF.** Selectul „Fișier DXF model” arată „— alege —” deși un DXF e folosit.
-- **T-17. „Adaugă material” poate crea id-uri duble** (ex. un al doilea „2-S235”); se folosește mereu primul.
+- **T-16. Proiectul duplicat pierde lista de fișiere, dar păstrează trimiterile la DXF.** ✅ 1.0.12. Selectul „Fișier DXF model” arată „— alege —” deși un DXF e folosit.
+- **T-17. „Adaugă material” poate crea id-uri duble** ✅ 1.0.12. (ex. un al doilea „2-S235”); se folosește mereu primul.
 - **T-18. Gramatică în comandă:** ✅ 1.0.11. „1 bare”, „1 foi”.
 - **T-19. Text vechi în pagina Tablă:** ✅ 1.0.11. „DXF-urile separate merg din aplicația de pe Netlify”.
-- **T-20. Vederea din față pe telefon (375 px) e foarte mică.** Cele 6 butoane „Adaugă element” ocupă tot primul ecran.
+- **T-20. Vederea din față pe telefon (375 px) e foarte mică.** ✅ 1.0.12. Cele 6 butoane „Adaugă element” ocupă tot primul ecran.
 
 ---
 
@@ -163,8 +168,8 @@ Rulare: `node --test test/` (Node, fără dependențe noi).
 Calculele de bază sunt corecte (vezi testele).
 
 - **P2 R-1.** ✅ 1.0.10. Cu „Prinderi pe raclă” gol, prinderile, plăcuțele și ancorele dispar în tăcere (confirmat în interfață: 12 → 4 piese).
-- **P2 R-2.** „Bucăți identice” > 1 apare în vederea din față ca o singură raclă cu „×q”. Pe desen lungimea gardului nu e reală.
-- **P3 R-3.** Raclele se desenează la `soclu + 20` mm, o valoare fixă.
+- **P2 R-2.** ✅ 1.0.12. „Bucăți identice” > 1 apare în vederea din față ca o singură raclă cu „×q”. Pe desen lungimea gardului nu e reală.
+- **P3 R-3.** ✅ 1.0.12 (câmp „Joc raclă–soclu”, implicit 20). Raclele se desenează la `soclu + 20` mm, o valoare fixă.
 - **❓ R-4. Teren în pantă / soclu în trepte** ⚠️ 1.0.11: lumina sus / jos; racle înclinate și în treaptă – nefăcute. (§4, poze). Aplicația are o singură înălțime de soclu pe raclă, folosită doar la desen, fără pantă. Ar trebui cotă de soclu și pantă pe fiecare raclă.
 - **❓ R-5. „Tencuială acum / mai târziu”** ✅ 1.0.11 (opțiune pe proiect). (§4). Scăderea decorativă e mereu aplicată; nu există varianta „stâlp netencuit încă”.
 - **❓ R-6. Valori implicite:** ✅ 1.0.11 (câmpuri goale, DECIZII). lumina 1700, decorativă 6, H 1040 și soclu 600 sunt cele din comanda Familia. Sunt bune ca implicite generale?
@@ -245,7 +250,7 @@ Calculele pentru 2 canate sunt corecte.
   - „Montaj (null oameni × …)”;
   - „Următorul nr. de ofertă” gol dă oferta nr. 0.
 - **P3 O-7.** ✅ 1.0.11. „Pachet complet: execuție, vopsire, transport…” apare și când transportul e 0.
-- **P3 O-8.** Repartizarea prețului pe elemente (modul adaos) folosește o constantă de 120 lei/m² pentru tablă (app.js:114), nu prețul real.
+- **P3 O-8.** ✅ 1.0.12. Repartizarea prețului pe elemente (modul adaos) folosește o constantă de 120 lei/m² pentru tablă (app.js:114), nu prețul real.
 - **✔ Conform cerințelor:**
   - plata 50% avans / 50% la livrare;
   - fără text de garanție;
