@@ -1,8 +1,8 @@
 // Sincronizare în cloud (Firebase Auth + Firestore), local-first.
 // Fiecare utilizator: users/{uid}/docs/{cheie} și users/{uid}/files/{id}[_cN]
 import { initializeApp } from "firebase/app";
-import { initializeAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, browserLocalPersistence, indexedDBLocalPersistence, browserPopupRedirectResolver, GoogleAuthProvider, signInWithCredential, signInWithPopup } from "firebase/auth";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, getDoc, getDocFromServer, onSnapshot, writeBatch } from "firebase/firestore";
+import { initializeAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, browserLocalPersistence, indexedDBLocalPersistence, browserPopupRedirectResolver, GoogleAuthProvider, signInWithCredential, signInWithPopup, deleteUser } from "firebase/auth";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, getDoc, getDocFromServer, getDocs, onSnapshot, writeBatch } from "firebase/firestore";
 import { firebaseConfig } from "./firebase-config.js";
 
 const CHUNK = 900000;
@@ -67,16 +67,35 @@ function openDlg() {
   if (user) {
     const st = { ok: "Sincronizat", sync: "Se sincronizează…", offline: "Offline – datele sunt salvate local", err: "Eroare" }[state] || state;
     body.innerHTML = `<h3>Cont și sincronizare</h3><p>Conectat ca <b>${esc(user.email)}</b>.<br>Stare: <b>${esc(st)}</b>${lastOk ? ` · ultima sincronizare ${lastOk.toLocaleTimeString("ro-RO")}` : ""}</p>${lastErr ? `<div class="warn">${esc(lastErr)}</div>` : ""}<p>Proiectele, clienții, catalogul, setările și galeria de modele se sincronizează automat pe toate dispozitivele tale.</p>
-      <div class="bar"><button id="syNow" class="pri">Sincronizează acum</button><button id="syOut" class="del">Deconectare</button></div><p class="note" id="syMsg"></p>`;
+      <div class="bar"><button id="syNow" class="pri">Sincronizează acum</button><button id="syOut">Deconectare</button></div><p class="note" id="syMsg"></p>
+      <details style="margin-top:14px"><summary>Șterge contul</summary><p class="note">Se șterg contul și toate datele lui din cloud (proiecte, clienți, catalog, fișiere). Datele de pe acest dispozitiv rămân. Nu se poate anula.</p><div class="bar"><button id="syDel" class="del">Șterge contul și datele din cloud</button></div></details>`;
     $("dlg").showModal();
     $("syNow").onclick = async () => { await pushNow(); $("syMsg").textContent = lastErr || "Gata."; };
     $("syOut").onclick = async () => { await signOut(auth); $("dlg").close(); };
+    // ștergerea contului cerută de Google Play: datele din cloud, apoi contul; local nu se atinge nimic
+    let armat = false;
+    $("syDel").onclick = async () => {
+      const b = $("syDel"); if (!armat) { armat = true; b.textContent = "Apasă încă o dată: ștergere definitivă"; return; }
+      b.disabled = true; $("syMsg").textContent = "Șterg datele din cloud…";
+      try {
+        for (const col of [docsCol(), collection(db, "users", user.uid, "files")]) {
+          const all = (await getDocs(col)).docs;
+          for (let i = 0; i < all.length; i += 400) { const wb = writeBatch(db); all.slice(i, i + 400).forEach(d => wb.delete(d.ref)); await wb.commit(); }
+        }
+        if (metaKey) localStorage.removeItem(metaKey);
+        await deleteUser(auth.currentUser);
+        $("dlg").close(); window.MC_APP && window.MC_APP.toast("Contul și datele din cloud au fost șterse");
+      } catch (e) {
+        b.disabled = false; armat = false; b.textContent = "Șterge contul și datele din cloud";
+        $("syMsg").textContent = e && e.code === "auth/requires-recent-login" ? "Datele din cloud sunt șterse. Pentru contul în sine, Google cere o logare recentă: deconectează-te, conectează-te din nou și apasă iar „Șterge contul”." : errText(e);
+      }
+    };
     return;
   }
   body.innerHTML = `<h3>Conectare</h3><div class="bar"><button id="syG" class="pri">Conectează-te cu Google</button></div><p class="note">Sau cu email și parolă. Folosește același cont pe calculator și pe telefon.</p>
     <div class="grid"><div class="f"><label for="syE">Email</label><input id="syE" type="email" autocomplete="username"></div>
     <div class="f"><label for="syP">Parolă (minim 6 caractere)</label><input id="syP" type="password" autocomplete="current-password"></div></div>
-    <div class="bar"><button id="syIn" class="pri">Conectare</button><button id="syUp">Creează cont</button><button id="syRe" class="sm">Am uitat parola</button></div><p class="note" id="syMsg"></p>`;
+    <div class="bar"><button id="syIn" class="pri">Conectare</button><button id="syUp">Creează cont</button><button id="syRe" class="sm">Am uitat parola</button></div><p class="note" id="syMsg"></p><p class="note"><a href="https://alexcrs-dev.github.io/metcon-garduri/confidentialitate.html" target="_blank" rel="noopener">Politica de confidențialitate</a></p>`;
   $("dlg").showModal();
   const msg = t => $("syMsg").textContent = t, err = e => msg(errText(e));
   $("syIn").onclick = () => signInWithEmailAndPassword(auth, $("syE").value.trim(), $("syP").value).then(() => $("dlg").close()).catch(err);

@@ -9,5 +9,6 @@ export const signInWithEmailAndPassword = login, createUserWithEmailAndPassword 
 export const signOut = async () => { localStorage.removeItem("mockuser"); subs.forEach(f => f(null)); };
 export const sendPasswordResetEmail = async () => {};
 export const browserPopupRedirectResolver = {};
+export const deleteUser = async () => { localStorage.removeItem("mockuser"); subs.forEach(f => f(null)); };
 export const GoogleAuthProvider = class { static credential(t) { return { t }; } };
 export const signInWithCredential = (a, c) => login(a, "google@test.ro"), signInWithPopup = a => login(a, "google@test.ro");

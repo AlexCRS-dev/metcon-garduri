@@ -68,17 +68,18 @@ Ultima actualizare: 20.12.2026 (după montajul comenzii „Familia …”).
 - `public/modele/1..50.jpg` + `.json` + `index.json`: 50 de modele decorative, cu DXF curățat la 1400×700.
 
 ### Probleme deschise (la 20.12.2026)
-1. **Firestore pe telefon:** după logare, mesajul „Baza de date nu răspunde”. Alex trebuie să verifice că baza Firestore e creată (Standard, `(default)`) și că regulile din `firestore.rules` sunt publicate.
-2. **Login cu Google:** nefăcut. Pași:
-   - activezi providerul Google în Firebase;
-   - adaugi aplicația Android cu SHA-1 de mai sus și descarci `google-services.json`;
-   - pe Android folosești `@capacitor-firebase/authentication` (necesită `nativeVersion` mai mare);
-   - pe Windows, un client OAuth Desktop cu flux loopback în browser.
+1. **Firestore pe telefon:** rezolvat la 28.12.2026. Baza (default) e creată în eur3 și regulile sunt publicate.
+2. **Login cu Google:** făcut în 1.0.14 pe Android, Windows și web. Fișierele de configurare vin din secretele GitHub `GOOGLE_SERVICES_JSON` și `GOOGLE_OAUTH_DESKTOP`.
 3. **Valori implicite vechi:** autoportanta din aplicație are coada 1325; în Rev. 4 a comenzii e 1275 (vezi §4). La fel trebuie verificate toate valorile implicite.
 4. Alex spune că aplicația „are multe greșeli”. Se iau **pe categorii**, cu el, înainte de cod.
 5. Flux ghidat „proiect nou” (asistent pas cu pas): propus, nefăcut.
-6. Publicare în Play Store: nefăcută. Nu se știe încă dacă contul de dezvoltator e personal sau de firmă.
-7. În Releases sunt versiuni vechi stricate sau dublate (v1.0.0, v1.0.2). Se șterg doar cu acordul lui Alex.
+6. **Publicare în Play Store:** pregătită în 1.0.15:
+   - politica de confidențialitate e pe GitHub Pages (`docs/`);
+   - ștergerea contului se face din aplicație;
+   - AAB-ul e în Releases;
+   - textele și imaginile sunt în `store/`.
+   Pașii lui Alex (cont personal, 25 USD, buletin, 12 testeri × 14 zile) sunt în `docs/PLAY-STORE-PASI.md`.
+7. Release-urile vechi stricate (v1.0.0, v1.0.2) au fost șterse cu acordul lui Alex (28.12.2026).
 
 ### Categorii existente în `geom.js` → `TYPES`
 `autoportanta`, `batanta2`, `batanta1`, `mica`, `racla` (pe stâlpi de beton), `stalpi` (gard pe stâlpi metalici).

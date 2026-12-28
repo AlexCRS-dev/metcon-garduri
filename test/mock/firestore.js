@@ -5,7 +5,8 @@ export const collection = (db, ...p) => ({ path: p.join("/") });
 export const doc = (a, ...p) => ({ path: (a.path ? [a.path, ...p] : p).join("/"), id: p[p.length - 1] });
 const post = (path, data) => fetch(API + "/set", { method: "POST", body: JSON.stringify({ path, data }) });
 export const setDoc = async (ref, data) => { await post(ref.path, data); };
-export const writeBatch = () => { const ops = []; return { set: (r, d) => ops.push([r.path, d]), commit: async () => { for (const [p, d] of ops) await post(p, d); } }; };
+export const writeBatch = () => { const ops = []; return { set: (r, d) => ops.push([r.path, d]), delete: r => ops.push([r.path, null]), commit: async () => { for (const [p, d] of ops) await post(p, d); } }; };
+export const getDocs = async coll => { const r = await (await fetch(API + "/list?prefix=" + encodeURIComponent(coll.path + "/"))).json(); return { docs: (r.all || []).map(i => ({ ref: { path: i.path } })) }; };
 export const getDocFromServer = async ref => getDoc(ref);
 export const getDoc = async ref => { const r = await (await fetch(API + "/get?path=" + encodeURIComponent(ref.path))).json(); return { exists: () => r !== null, data: () => r }; };
 export const onSnapshot = (coll, opts, cb, err) => {
