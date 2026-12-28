@@ -68,8 +68,9 @@ jobs:
           V="v${{ steps.ver.outputs.v }}"
           APK=android/app/build/outputs/apk/release/app-release.apk; [ -f "$APK" ] || APK=android/app/build/outputs/apk/debug/app-debug.apk
           cp "$APK" "Garduri-METCON-${V}.apk"
+          AAB=android/app/build/outputs/bundle/release/app-release.aab; EXTRA=""; if [ -f "$AAB" ]; then cp "$AAB" "Garduri-METCON-${V}-PlayStore.aab"; EXTRA="Garduri-METCON-${V}-PlayStore.aab"; fi
           (cd dist && zip -qr "../web-${V#v}.zip" .)
-          gh release upload "$V" "Garduri-METCON-${V}.apk" "web-${V#v}.zip" --clobber
+          gh release upload "$V" "Garduri-METCON-${V}.apk" "web-${V#v}.zip" $EXTRA --clobber
           gh release edit "$V" --draft=false --latest
       - uses: actions/upload-artifact@v4
         with:
