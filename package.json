@@ -1,9 +1,9 @@
 {
   "name": "metcon-garduri",
   "productName": "Configurator garduri METCON",
-  "version": "1.0.8",
+  "version": "1.0.12",
   "description": "Configurator garduri și porți – METCON STEEL GROUP",
-  "author": "Metcon Geoned SRL",
+  "author": "METCON STEEL GROUP",
   "private": true,
   "main": "electron/main.cjs",
   "scripts": {
