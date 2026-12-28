@@ -8,3 +8,7 @@ android/build/
 *.keystore
 .DS_Store
 dist-mock/
+
+# configurarea Firebase pentru Android: se ține doar local
+google-services.json
+GoogleService-Info.plist
