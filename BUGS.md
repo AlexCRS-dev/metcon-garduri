@@ -69,6 +69,23 @@ Rulare: `node --test test/` (Node 26, fără dependențe noi).
 
 ### P1
 
+**T-21. Poartă fără traversă (axa 0) → traversă debitată, panou peste ramă și panou de jos negativ.** Raportat de Alex pe telefon (proiect George, oferta 269). ✅ Reparat în 1.0.10 (doar în folderul local, necomis).
+- **La 1.0.9:** poarta mică cu axa 0 debita traversa de 601 mm. Panoul de sus ieșea 599×1558, pornind de la 31 mm, adică peste rama de jos. Panoul de jos ieșea **599×−92**, fără avertisment. Greșeala ajungea în desen, fișe, nesting și randare. La fel la batante.
+- **Ce s-a reparat:**
+  - câmp nou **„Traversă despărțitoare: da / nu”** la batanta cu 2 canate, batanta cu 1 canat și poarta mică;
+  - cu „nu”: fără traversă, **un singur panou** pe toată înălțimea (poarta mică 599×1528, batanta 1604×1528); câmpurile „Axa traversei” și „Valuri jos” dispar, iar „Valuri sus” devine „Valuri pe panou”;
+  - cu „da” și axa goală, 0 sau în afara porții: avertisment cu intervalul permis, iar elementul **nu intră în calcul** (fără piese, panouri sau cost) până se corectează;
+  - proiectele vechi fără câmpul nou: axa 0 sau goală se citește „fără traversă”;
+  - promptul de randare și specificațiile din ofertă descriu poarta fără traversă;
+  - teste: `test/traversa.test.mjs` (16 teste).
+
+**Tot în 1.0.10, opțiuni bifate în loc de câmpuri „oprite” cu 0** (decizia din DECIZII.md). Teste: `test/optiuni.test.mjs`.
+- ✅ **T-2:** lumina sau înălțimea goală / 0 / negativă la orice element → „Completează: …”. Elementul nu dă piese, panouri sau preț și nu ia manoperă sau montaj.
+- ✅ **T-6 (parțial):** valurile și amplitudinea se ascund la modelele din galerie, fante și plin. Panourile cu modelul „valuri” și 0 valuri dau avertisment. Sursa modelului în trei variante (§10.1) rămâne de făcut.
+- ✅ **R-1:** prinderile goale la raclă nu mai dispar (4, cu avertisment). ✅ **T-8:** „Bucăți identice” e rotunjit la întreg.
+- ✅ **Panoul de jos lipsă:** cu „valuri jos = 0”, porțile ieșeau **fără tablă** sub traversă. Acum există opțiunea „Panou de jos: decupat / plin / fără tablă”; proiectele vechi cu 0 valuri jos primesc panou plin.
+- **Rezultat teste:** 88 de teste, 83 trec. Cele 5 care pică sunt AP-1 și AP-2 (autoportanta), care așteaptă implementarea deciziilor din 21.12.
+
 **T-2. Câmpurile goale sau 0 din elemente dau piese și panouri cu cote negative, fără niciun avertisment.** (mutat din P0: nu blochează aplicația, dar cotele greșite pot ajunge în atelier)
 - Am încercat fiecare câmp numeric din fiecare categorie cu gol, 0 și negativ.
 - Cu lumina, H sau axa traversei goale:

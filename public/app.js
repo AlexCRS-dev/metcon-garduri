@@ -89,9 +89,9 @@ function compute(p) {
   const tubeArea = pieces.reduce((a, x) => { const d = G.td(x.mat); return a + 2 * (d.a + d.b) / 1000 * x.len / 1000; }, 0);
   const steelKg = pieces.reduce((a, x) => a + G.kgmK(x.mat) * x.len / 1000, 0) + parts.reduce((a, q) => a + q.w * q.h / 1e6 * ctx.matT(q.mat) * 7.85, 0);
   const paintM2 = tubeArea + 2 * panArea, laserM = parts.reduce((a, q) => a + q.cutLen, 0) / 1000;
-  const elLab = els.map((e, i) => (+p.els[i].oameni || 0) * (+p.els[i].zile || 0) * (e.q || 1));
+  const elLab = els.map((e, i) => e.blocked ? 0 : (+p.els[i].oameni || 0) * (+p.els[i].zile || 0) * (e.q || 1));
   const labDays = elLab.reduce((a, b) => a + b, 0);
-  const nEl = els.reduce((a, e) => a + (e.q || 1), 0);
+  const nEl = els.reduce((a, e) => a + (e.blocked ? 0 : e.q || 1), 0);
   const montZile = p.montaj.zile ?? Math.max(0.5, Math.round(nEl * s.montaj.zilePerEl * 2) / 2);
   const montaj = p.montaj.incl ? s.montaj.oameni * montZile * s.cost.omZi : 0;
   const transport = p.transport ?? s.cost.transport;
@@ -111,7 +111,7 @@ function compute(p) {
   // repartizare pe elemente
   const share = mode === "m2" ? els.map((e, i) => elArea[i] * (s.pricing.m2[e.type] || 700)) : els.map((e, i) => {
     const t = e.pieces.reduce((a, x) => a + x.len * ((C().tubes[x.mat] || {}).price || 0) / s.bar, 0), ar = e.panels.reduce((a, q) => a + q.w * q.h / 1e6, 0);
-    const h = Object.entries(e.hw).reduce((a, [k, q]) => a + q * ((ctx.hw(k) || {}).price || 0), 0); return t + ar * 120 + h + elLab[i] * s.cost.omZi + ar * 2 * s.cost.vopsireM2 + 1; });
+    if (e.blocked) return 0; const h = Object.entries(e.hw).reduce((a, [k, q]) => a + q * ((ctx.hw(k) || {}).price || 0), 0); return t + ar * 120 + h + elLab[i] * s.cost.omZi + ar * 2 * s.cost.vopsireM2 + 1; });
   const shs = share.reduce((a, b) => a + b, 0) || 1; els.forEach((e, i) => e.price = price * share[i] / shs);
   R = { els, pieces, byMat, cuts, parts, nests, tubeLines, sheetLines, hwLines, lines, cost, price, priceAdaos, priceM2, mode, profit: price - cost, steelKg, paintM2, laserM, panArea, totalArea, montZile, labDays };
   return R;
@@ -183,8 +183,11 @@ function kpis() { const m2 = R.totalArea ? R.price / R.totalArea : 0, nb = R.tub
 
 /* ---------- câmpuri ---------- */
 function field(i, e, f) {
-  const [k, lab, kind, , opts] = f, id = `e${i}_${k}`, v = e[k];
-  if (k === "dxf" || k === "dxfMode" || k === "dxfFit") { if (e.model !== "dxf") return ""; }
+  let [k, lab, kind, , opts] = f, id = `e${i}_${k}`, v = e[k];
+  // o opțiune debifată (traversă, bătută, panou jos, model, montaj stâlp) își ascunde câmpurile
+  if (!G.fieldOn(e, k)) return "";
+  if ((k === "trav" || k === "cuBat" || k === "pjos") && v == null) v = G.selVal(e, k);
+  if (k === "vs" && T[e.t].f.some(x => x[0] === "trav") && !G.hasTrav(e)) lab = "Valuri pe panou";
   if (k === "dxf") { const fl = [...(curP().files || []).filter(x => x.kind === "dxf"), ...(ST.models || []).filter(m => m.dxfId).map(m => ({ id: m.dxfId, name: "Galerie: " + m.name }))]; return `<div class="f"><label for="${id}">${lab}</label><select id="${id}" data-e="${i}" data-k="${k}"><option value="">— alege —</option>${fl.map(x => `<option value="${x.id}" ${x.id === v ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>${fl.length ? "" : `<small class="note">Încarcă DXF-ul în tabul Fișiere</small>`}</div>`; }
   if (kind === "tube") return `<div class="f"><label for="${id}">${lab}</label><select id="${id}" data-e="${i}" data-k="${k}">${Object.keys(C().tubes).map(t => `<option ${t === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>`;
   if (kind === "mat") return `<div class="f"><label for="${id}">${lab}</label><select id="${id}" data-e="${i}" data-k="${k}">${C().mats.map(m => `<option value="${m.id}" ${m.id === v ? "selected" : ""}>${m.t} mm ${esc(m.grade)}</option>`).join("")}</select></div>`;
@@ -192,7 +195,7 @@ function field(i, e, f) {
   if (kind.startsWith("hw:")) { const cat = kind.slice(3); return `<div class="f"><label for="${id}">${lab}</label><select id="${id}" data-e="${i}" data-k="${k}"><option value="-">— fără —</option>${C().hw.filter(h => h.cat === cat).map(h => `<option value="${esc(h.id)}" ${h.id === v ? "selected" : ""}>${esc(h.name)} · ${nf(h.price, 2)} lei</option>`).join("")}</select></div>`; }
   return `<div class="f"><label for="${id}">${lab}${kind === "mm" ? " (mm)" : ""}</label><input type="number" inputmode="decimal" step="any" id="${id}" data-e="${i}" data-k="${k}" value="${esc(v ?? "")}"></div>`;
 }
-function resLine(b) { return `<span>Gabarit: <b>${nf(b.W)} × ${nf(b.H)} mm</b></span><span>Piese țeavă: <b>${b.pieces.length}</b></span><span>Panouri: <b>${b.panels.length}</b> ${[...new Set(b.panels.map(q => q.w + "×" + q.h))].join(", ")}</span>${b.kg ? `<span>Greutate: <b>${nf(b.kg)} kg</b></span>` : ""}<span>Suprafață: <b>${nf(b.area, 2)} m²</b></span><span>Preț în ofertă: <b>${lei(b.price)}</b></span>`; }
+function resLine(b) { if (b.blocked) return `<span><b>Necalculat</b> – completează câmpurile de mai jos</span>`; return `<span>Gabarit: <b>${nf(b.W)} × ${nf(b.H)} mm</b></span><span>Piese țeavă: <b>${b.pieces.length}</b></span><span>Panouri: <b>${b.panels.length}</b> ${[...new Set(b.panels.map(q => q.w + "×" + q.h))].join(", ")}</span>${b.kg ? `<span>Greutate: <b>${nf(b.kg)} kg</b></span>` : ""}<span>Suprafață: <b>${nf(b.area, 2)} m²</b></span><span>Preț în ofertă: <b>${lei(b.price)}</b></span>`; }
 function vConfig() {
   const p = curP();
   return `<div class="card"><h3>Adaugă element</h3><div class="pick">${Object.entries(T).map(([k, t]) => `<button data-add="${k}">+ ${t.name}</button>`).join("")}</div></div>
@@ -343,9 +346,9 @@ function aiPrompt(p) {
   const r = R, s = S(), parts = r.els.map(e => {
     const el = p.els[e.idx];
     if (e.type === "autoportanta") return `a cantilever sliding gate ${Math.round(e.clad)} mm wide × ${Math.round(e.H)} mm high, frame of ${el.prof.replace(/x/g, "×")} mm tube, ${el.np} equal sheet panels with ${el.v} waves each, continuous across panels`;
-    if (e.type === "batanta2") return `a double swing gate ${Math.round(e.W)} × ${Math.round(e.H)} mm (two leaves), ${el.prof.replace(/x/g, "×")} mm frame with a horizontal crossbar ${el.ax} mm from the bottom, ${el.vs} waves above and ${el.vj} below, continuous across both leaves`;
-    if (e.type === "batanta1") return `a single swing gate ${Math.round(e.W)} × ${Math.round(e.H)} mm with a crossbar ${el.ax} mm from the bottom`;
-    if (e.type === "mica") return `a pedestrian gate ${Math.round(e.W)} × ${Math.round(e.H)} mm with a crossbar ${el.ax} mm from the bottom, ${el.vs} short waves above and ${el.vj} below`;
+    if (e.type === "batanta2") return `a double swing gate ${Math.round(e.W)} × ${Math.round(e.H)} mm (two leaves), ${el.prof.replace(/x/g, "×")} mm frame ${G.hasTrav(el) ? `with a horizontal crossbar ${el.ax} mm from the bottom, ${el.vs} waves above and ${el.vj} below` : `without any crossbar, one single sheet panel per leaf with ${el.vs} waves`}, continuous across both leaves`;
+    if (e.type === "batanta1") return `a single swing gate ${Math.round(e.W)} × ${Math.round(e.H)} mm ${G.hasTrav(el) ? `with a crossbar ${el.ax} mm from the bottom` : "without any crossbar, one single sheet panel"}`;
+    if (e.type === "mica") return `a pedestrian gate ${Math.round(e.W)} × ${Math.round(e.H)} mm ${G.hasTrav(el) ? `with a crossbar ${el.ax} mm from the bottom, ${el.vs} short waves above and ${el.vj} below` : `without any crossbar, one single sheet panel with ${el.vs} short waves`}`;
     if (e.type === "racla") return `${e.q > 1 ? e.q + " fence panels" : "a fence panel"} ${Math.round(e.W)} × ${Math.round(e.H)} mm on a rendered plinth wall between concrete pillars, ${el.prof.replace(/x/g, "×")} mm frame, ${el.v} waves`;
     if (e.type === "stalpi") return `${e.q} fence panels ${Math.round(e.W)} × ${Math.round(e.H)} mm between ${el.stalp.replace(/x/g, "×")} mm steel posts`;
     return e.name;
