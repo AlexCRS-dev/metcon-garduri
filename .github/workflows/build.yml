@@ -14,6 +14,9 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run build
+      - name: Clientul Google pentru logarea pe Windows (din Secrets)
+        env: { G: "${{ secrets.GOOGLE_OAUTH_DESKTOP }}" }
+        run: node -e "if (process.env.G) require('fs').writeFileSync('electron/google-oauth.json', process.env.G)"
       - name: Etichetă de versiune și versiune nepublicată (draft)
         shell: bash
         env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
@@ -42,6 +45,9 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx cap sync android
+      - name: Configurarea Firebase pentru Android (din Secrets)
+        env: { G: "${{ secrets.GOOGLE_SERVICES_JSON }}" }
+        run: node -e "if (process.env.G) require('fs').writeFileSync('android/app/google-services.json', process.env.G)"
       - id: ver
         run: echo "v=$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
       - name: Cheia de semnare (dacă există în Secrets)

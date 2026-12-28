@@ -1,5 +1,14 @@
 # Pași pentru Alex: baza de date, logarea cu Google, Play Store
 
+**Stare la 28.12.2026:** pașii 1 și 2 sunt **făcuți de Claude** în consolă:
+- baza Firestore (default) e creată în eur3 și regulile sunt publicate;
+- Google e activat ca metodă de logare;
+- aplicația Android are SHA-1;
+- există clientul OAuth Desktop „METCON Windows”;
+- numele public al proiectului e METCON STEEL GROUP.
+
+`google-services.json` și clientul Desktop stau în secretele GitHub (`GOOGLE_SERVICES_JSON`, `GOOGLE_OAUTH_DESKTOP`) și local în fișiere ignorate de git. Rămâne la Alex doar pasul 3 (Play Store).
+
 Toți pașii se fac pe **console.firebase.google.com**, logat cu contul Google pe care e proiectul **metcon-garduri**. Pe ecran meniul poate fi în engleză; numele butoanelor sunt scrise mai jos în ambele limbi.
 
 ## 1. Baza de date (mesajul „Baza de date nu răspunde” de pe telefon)

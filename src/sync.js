@@ -1,7 +1,7 @@
 // Sincronizare în cloud (Firebase Auth + Firestore), local-first.
 // Fiecare utilizator: users/{uid}/docs/{cheie} și users/{uid}/files/{id}[_cN]
 import { initializeApp } from "firebase/app";
-import { initializeAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, browserLocalPersistence, indexedDBLocalPersistence } from "firebase/auth";
+import { initializeAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, browserLocalPersistence, indexedDBLocalPersistence, browserPopupRedirectResolver, GoogleAuthProvider, signInWithCredential, signInWithPopup } from "firebase/auth";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, getDoc, getDocFromServer, onSnapshot, writeBatch } from "firebase/firestore";
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -38,12 +38,27 @@ const ERR = {
   "auth/configuration-not-found": "Logarea cu email și parolă nu e activată în Firebase (Authentication → Sign-in method → Email/Password).",
   "auth/invalid-credential": "Email sau parolă greșite.", "auth/email-already-in-use": "Există deja un cont cu acest email – apasă Conectare.",
   "auth/weak-password": "Parola trebuie să aibă minim 6 caractere.", "auth/invalid-email": "Email nevalid.",
-  "auth/network-request-failed": "Nu există conexiune la internet.", "auth/too-many-requests": "Prea multe încercări – așteaptă câteva minute.",
+  "auth/network-request-failed": "Nu există conexiune la internet.", "auth/popup-closed-by-user": "Ai închis fereastra Google înainte de logare.",
+  "auth/account-exists-with-different-credential": "Există deja un cont cu acest email: conectează-te cu email și parolă.", "auth/operation-not-allowed": "Logarea cu Google nu e activată în Firebase (Authentication → Sign-in method → Google).", "auth/too-many-requests": "Prea multe încercări – așteaptă câteva minute.",
   "permission-denied": "Baza de date refuză accesul: verifică în Firebase → Firestore Database → Rules că regulile sunt publicate.",
   "not-found": "Baza de date Firestore nu există: creeaz-o în Firebase → Firestore Database → Create database.",
   "unavailable": "Nu pot ajunge la baza de date (internet slab sau blocat). Datele rămân salvate local.",
   "failed-precondition": "Aplicația e deschisă de mai multe ori; închide celelalte ferestre și repornește.",
 };
+// logarea cu Google: pe telefon cu fereastra nativă Android, pe Windows în browser, pe web cu fereastră Google
+async function googleLogin() {
+  if (window.MC_NATIVE === "android") {
+    const { FirebaseAuthentication } = await import("@capacitor-firebase/authentication");
+    const r = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true });
+    const t = r && r.credential && r.credential.idToken; if (!t) throw new Error("Google nu a trimis datele contului.");
+    return signInWithCredential(auth, GoogleAuthProvider.credential(t));
+  }
+  if (window.MC_ELECTRON && window.MC_ELECTRON.googleSignIn) {
+    const t = await window.MC_ELECTRON.googleSignIn();
+    return signInWithCredential(auth, GoogleAuthProvider.credential(t));
+  }
+  return signInWithPopup(auth, new GoogleAuthProvider());
+}
 const errText = e => (e && (ERR[e.code] || (e.code ? e.code + ": " : "") + (e.message || ""))) || String(e);
 
 function openDlg() {
@@ -58,7 +73,7 @@ function openDlg() {
     $("syOut").onclick = async () => { await signOut(auth); $("dlg").close(); };
     return;
   }
-  body.innerHTML = `<h3>Conectare</h3><p class="note">Folosește același email și aceeași parolă pe calculator și pe telefon.</p>
+  body.innerHTML = `<h3>Conectare</h3><div class="bar"><button id="syG" class="pri">Conectează-te cu Google</button></div><p class="note">Sau cu email și parolă. Folosește același cont pe calculator și pe telefon.</p>
     <div class="grid"><div class="f"><label for="syE">Email</label><input id="syE" type="email" autocomplete="username"></div>
     <div class="f"><label for="syP">Parolă (minim 6 caractere)</label><input id="syP" type="password" autocomplete="current-password"></div></div>
     <div class="bar"><button id="syIn" class="pri">Conectare</button><button id="syUp">Creează cont</button><button id="syRe" class="sm">Am uitat parola</button></div><p class="note" id="syMsg"></p>`;
@@ -66,6 +81,7 @@ function openDlg() {
   const msg = t => $("syMsg").textContent = t, err = e => msg(errText(e));
   $("syIn").onclick = () => signInWithEmailAndPassword(auth, $("syE").value.trim(), $("syP").value).then(() => $("dlg").close()).catch(err);
   $("syUp").onclick = () => createUserWithEmailAndPassword(auth, $("syE").value.trim(), $("syP").value).then(() => $("dlg").close()).catch(err);
+  $("syG").onclick = () => { msg(window.MC_ELECTRON ? "Continuă logarea în browserul care s-a deschis…" : "Se deschide Google…"); googleLogin().then(() => $("dlg").close()).catch(e => msg(/cancel|anulat|12501|16:/i.test(String(e && e.message)) ? "Logarea cu Google a fost anulată." : errText(e))); };
   $("syRe").onclick = () => sendPasswordResetEmail(auth, $("syE").value.trim()).then(() => msg("Ți-am trimis un email pentru resetarea parolei.")).catch(err);
 }
 
@@ -250,7 +266,7 @@ export function initSync() {
   const app = initializeApp(firebaseConfig);
   db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }), experimentalAutoDetectLongPolling: true });
   // fără ferestre pop-up (nu merg în aplicația Android / Windows)
-  auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
+  auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence], popupRedirectResolver: browserPopupRedirectResolver });
   addEventListener("online", () => setState(user ? "ok" : state)); addEventListener("offline", () => user && setState("offline"));
   setState("login");
   onAuthStateChanged(auth, u => {

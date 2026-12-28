@@ -12,3 +12,5 @@ dist-mock/
 # configurarea Firebase pentru Android: se ține doar local
 google-services.json
 GoogleService-Info.plist
+# clientul OAuth Desktop pentru logarea cu Google pe Windows: se scrie la build din secret
+electron/google-oauth.json

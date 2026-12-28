@@ -6,6 +6,41 @@ protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: t
 const DIST = path.join(__dirname, "..", "dist");
 let win;
 
+// Logarea cu Google pe Windows: se deschide browserul, Google trimite răspunsul la un port local (127.0.0.1),
+// codul se schimbă pe un id_token pe care aplicația îl dă la Firebase. Clientul OAuth „Desktop” vine din
+// electron/google-oauth.json, scris la build din secretul GitHub (nu stă în repo).
+const http = require("http"), crypto = require("crypto");
+function googleSignIn() {
+  let cfg; try { cfg = JSON.parse(fs.readFileSync(path.join(__dirname, "google-oauth.json"), "utf8")); } catch (e) { return Promise.reject(new Error("Logarea cu Google nu e configurată în această versiune pentru Windows.")); }
+  const b64 = b => b.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const verifier = b64(crypto.randomBytes(48)), state = b64(crypto.randomBytes(16)), challenge = b64(crypto.createHash("sha256").update(verifier).digest());
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const end = (err, tok) => { if (done) return; done = true; clearTimeout(t); srv.close(); err ? reject(err) : resolve(tok); if (win) { if (win.isMinimized()) win.restore(); win.focus(); } };
+    const page = (res, ok, txt) => { res.writeHead(ok ? 200 : 400, { "Content-Type": "text/html; charset=utf-8" }); res.end(`<!DOCTYPE html><meta charset="utf-8"><title>METCON STEEL GROUP</title><body style="font:18px sans-serif;background:#1d2124;color:#eee;display:flex;align-items:center;justify-content:center;height:90vh"><div>${txt}</div></body>`); };
+    const srv = http.createServer(async (req, res) => {
+      const u = new URL(req.url, "http://127.0.0.1"); if (u.pathname !== "/") { res.writeHead(404); return res.end(); }
+      if (u.searchParams.get("state") !== state) { page(res, false, "Cerere necunoscută."); return; }
+      const code = u.searchParams.get("code");
+      if (!code) { page(res, false, "Logarea a fost anulată. Poți închide această fereastră."); return end(new Error("Logarea cu Google a fost anulată.")); }
+      try {
+        const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ code, client_id: cfg.client_id, client_secret: cfg.client_secret, redirect_uri: redirect, code_verifier: verifier, grant_type: "authorization_code" }) });
+        const j = await r.json(); if (!j.id_token) throw new Error(j.error_description || j.error || "Google nu a trimis datele contului.");
+        page(res, true, "Te-ai conectat. Te poți întoarce în aplicația METCON."); end(null, j.id_token);
+      } catch (e) { page(res, false, "Logarea nu a reușit: " + String(e.message).replace(/</g, "&lt;")); end(e); }
+    });
+    let redirect = "";
+    const t = setTimeout(() => end(new Error("Timpul pentru logare a expirat. Încearcă din nou.")), 5 * 60 * 1000);
+    srv.on("error", e => end(e));
+    srv.listen(0, "127.0.0.1", () => {
+      redirect = "http://127.0.0.1:" + srv.address().port + "/";
+      const q = new URLSearchParams({ client_id: cfg.client_id, redirect_uri: redirect, response_type: "code", scope: "openid email profile", code_challenge: challenge, code_challenge_method: "S256", state, prompt: "select_account" });
+      shell.openExternal("https://accounts.google.com/o/oauth2/v2/auth?" + q);
+    });
+  });
+}
+
 function create() {
   win = new BrowserWindow({
     width: 1400, height: 900, minWidth: 900, minHeight: 600, backgroundColor: "#1d2124",
@@ -30,6 +65,7 @@ app.whenReady().then(() => {
     fs.writeFileSync(r.filePath, Buffer.from(bytes)); shell.showItemInFolder(r.filePath); return path.basename(r.filePath);
   });
   ipcMain.handle("app-version", () => app.getVersion());
+  ipcMain.handle("google-signin", () => googleSignIn());
   create();
   // actualizări automate din GitHub Releases (doar în aplicația instalată)
   let manual = false;
