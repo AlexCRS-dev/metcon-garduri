@@ -205,19 +205,27 @@ function kpis() { const m2 = R.totalArea ? R.price / R.totalArea : 0, nb = R.tub
 /* ---------- câmpuri ---------- */
 const TENC = ["tencuială mai târziu", "stâlpi deja tencuiți", "fără tencuială"];
 const fărăTenc = p => p && (p.tencuiala === TENC[1] || p.tencuiala === TENC[2]);
+const SEL_LBL = { fante: "fante cu capete rotunde", plin: "tablă plină (fără decupaj)" };
+// sub „Sursa modelului = galerie”: butonul cu pozele și lista de modele
+function galRow(i, e, rosu) {
+  const ms = ST.models || [];
+  if (!ms.length) return `<small class="note">Galeria e goală: adaugă modele în tabul Modele sau alege „generat de aplicație”.</small>`;
+  return `<div style="display:flex;gap:6px;margin-top:6px"><button class="sm" data-pick="${i}">Galerie…</button><select id="lib${i}" data-lib="${i}" style="flex:1" aria-label="Model din galerie"${rosu}><option value="">— alege modelul —</option>${ms.map(m => `<option value="${m.id}" ${e.lib === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></div>`;
+}
 function field(i, e, f, b) {
   let [k, lab, kind, , opts] = f, id = `e${i}_${k}`, v = e[k];
   // o opțiune debifată (traversă, bătută, panou jos, model, montaj stâlp) își ascunde câmpurile
   if (!G.fieldOn(e, k)) return "";
   // tencuiala se alege pe proiect: cu stâlpii deja tencuiți (sau fără) nu se mai scade nimic (R-5)
   if (k === "decor" && fărăTenc(curP())) return "";
-  const rosu = b && (b.missing || []).includes(k) ? ' style="border-color:#c0392b;background:#fdecea"' : "";
+  const rosu = b && (b.missing || []).includes(k) ? ' style="border-color:#c0392b;background:#fdecea;color:#7a1f14"' : "";
   if ((k === "trav" || k === "cuBat" || k === "pjos") && v == null) v = G.selVal(e, k);
   if (k === "vs" && T[e.t].f.some(x => x[0] === "trav") && !G.hasTrav(e)) lab = "Valuri pe panou";
   if (k === "dxf") { const fl = [...(curP().files || []).filter(x => x.kind === "dxf"), ...(ST.models || []).filter(m => m.dxfId).map(m => ({ id: m.dxfId, name: "Galerie: " + m.name }))]; return `<div class="f"><label for="${id}">${lab}</label><select id="${id}" data-e="${i}" data-k="${k}"><option value="">— alege —</option>${fl.map(x => `<option value="${x.id}" ${x.id === v ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>${fl.length ? "" : `<small class="note">Încarcă DXF-ul în tabul Fișiere</small>`}</div>`; }
   if (kind === "tube") return `<div class="f"><label for="${id}">${lab}</label><select id="${id}" data-e="${i}" data-k="${k}">${f[3] === null ? `<option value="" ${v ? "" : "selected"}>— ca rama (${esc(e.prof)}) —</option>` : ""}${Object.keys(C().tubes).map(t => `<option ${t === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>`;
   if (kind === "mat") return `<div class="f"><label for="${id}">${lab}</label><select id="${id}" data-e="${i}" data-k="${k}">${C().mats.map(m => `<option value="${m.id}" ${m.id === v ? "selected" : ""}>${m.t} mm ${esc(m.grade)}</option>`).join("")}</select></div>`;
-  if (kind === "sel") return `<div class="f"><label for="${id}">${lab}</label><select id="${id}" data-e="${i}" data-k="${k}">${opts.map(o => `<option ${o === v ? "selected" : ""}>${o}</option>`).join("")}</select></div>`;
+  if (k === "src") v = G.srcOf(e);
+  if (kind === "sel") return `<div class="f"><label for="${id}">${lab}</label><select id="${id}" data-e="${i}" data-k="${k}"${rosu}>${opts.map(o => `<option value="${o}" ${o === v ? "selected" : ""}>${SEL_LBL[o] || o}</option>`).join("")}</select>${k === "src" && v === "galerie" ? galRow(i, e, rosu) : ""}</div>`;
   if (kind.startsWith("hw:")) { const cat = kind.slice(3); return `<div class="f"><label for="${id}">${lab}</label><select id="${id}" data-e="${i}" data-k="${k}"><option value="-">— fără —</option>${C().hw.filter(h => h.cat === cat).map(h => `<option value="${esc(h.id)}" ${h.id === v ? "selected" : ""}>${esc(h.name)} · ${nf(h.price, 2)} lei</option>`).join("")}</select></div>`; }
   const dl = Array.isArray(opts) && kind === "mm" ? `<datalist id="${id}_l">${opts.map(o => `<option value="${o}">`).join("")}</datalist>` : "";
   return `<div class="f"><label for="${id}">${lab}${kind === "mm" ? " (mm)" : ""}</label><input type="number" inputmode="decimal" step="any" id="${id}" data-e="${i}" data-k="${k}" value="${esc(v ?? "")}"${dl ? ` list="${id}_l"` : ""}${rosu}>${dl}</div>`;
@@ -228,7 +236,6 @@ function vConfig() {
   return `<div class="card"><h3>Adaugă element</h3><div class="pick">${Object.entries(T).map(([k, t]) => `<button data-add="${k}">+ ${t.name}</button>`).join("")}</div></div>
   ${p.els.map((e, i) => { const b = R.els[i]; return `<div class="card" id="el${i}"><header><h3><span class="tag">${i + 1}</span> ${esc(T[e.t].name)}</h3><div class="bar" style="margin:0"><button class="sm" data-up="${i}" aria-label="Mută în sus">↑</button><button class="sm" data-dup="${i}">Duplică</button><button class="sm del" data-del="${i}">Șterge</button></div></header>
    <div class="f" style="margin-bottom:10px"><label for="lab${i}">Denumire în ofertă</label><input id="lab${i}" data-e="${i}" data-k="label" value="${esc(e.label || "")}" placeholder="${esc(T[e.t].name)}"></div>
-   ${(ST.models || []).length ? `<div class="f" style="margin-bottom:10px"><label for="lib${i}">Model din galerie</label><div style="display:flex;gap:6px"><button class="sm" data-pick="${i}">Galerie…</button><select id="lib${i}" data-lib="${i}" style="flex:1"><option value="">— fără —</option>${ST.models.map(m => `<option value="${m.id}" ${e.lib === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></div></div>` : ""}
    <div class="grid">${T[e.t].f.map(f => field(i, e, f, b)).join("")}</div>
    <div class="res" id="res${i}">${resLine(b)}</div><div id="warn${i}">${b.warn.map(w => `<div class="warn">${esc(w)}</div>`).join("")}</div></div>`; }).join("") || `<div class="card empty">Proiectul nu are încă elemente. Alege mai sus ce vrei să calculezi.</div>`}
   <div class="card"><h3>Montaj, transport și preț</h3><div class="grid">
@@ -438,7 +445,7 @@ function vCatalog() {
 }
 /* ---------- setări ---------- */
 function vSettings() {
-  const s = S(), num = (pth, lab, val, u = "") => `<div class="f"><label>${lab}${u ? " (" + u + ")" : ""}<input type="number" step="any" data-s="${pth}" value="${esc(val)}"></label></div>`, txt = (pth, lab, val) => `<div class="f"><label>${lab}<input data-s="${pth}" value="${esc(val)}"></label></div>`;
+  const s = S(), num = (pth, lab, val, u = "") => `<div class="f"><label>${lab}${u ? " (" + u + ")" : ""}<input type="number" step="any" data-s="${pth}" value="${esc(val)}"></label></div>`, txt = (pth, lab, val) => `<div class="f"><label>${lab}<input data-s="${pth}" value="${esc(val)}"></label></div>`; TVA_OK = +s.tva;
   return `<div class="card"><h3>Firma (apare pe ofertă)</h3><div class="grid">${txt("firma", "Nume comercial", s.firma)}${txt("tel", "Telefon", s.tel)}${txt("email", "Email", s.email)}${txt("site", "Site", s.site)}${txt("adresa", "Adresă", s.adresa)}${txt("certificari", "Certificări", s.certificari)}${txt("plata", "Condiții de plată", s.plata)}${txt("culoare", "Finisaj implicit", s.culoare)}${num("valab", "Valabilitate ofertă", s.valab, "zile")}${num("nextOffer", "Următorul nr. de ofertă", s.nextOffer)}${num("tva", "TVA", s.tva, "%")}</div>
    <div class="bar"><label class="btn" for="logoUp">Încarcă logo (PNG/SVG)</label><input type="file" id="logoUp" accept="image/*" hidden>${s.logo ? `<img src="${s.logo}" alt="logo" style="max-height:44px"><button class="sm del" id="logoRm">Scoate logo</button>` : `<img src="${LOGO_DEF}" alt="logo implicit" style="max-height:44px"><span class="note">Logo-ul METCON e pus implicit. Încarcă altul doar dacă vrei să-l schimbi.</span>`}</div></div>
    <div class="card"><h3>Prețuri și adaos</h3><div class="grid"><div class="f"><label>Mod implicit<select data-s="pricing~mode"><option value="adaos" ${s.pricing.mode === "adaos" ? "selected" : ""}>cost + adaos</option><option value="m2" ${s.pricing.mode === "m2" ? "selected" : ""}>preț pe m²</option></select></label></div>${num("pricing~adaos", "Adaos", s.pricing.adaos, "%")}${Object.keys(T).map(k => num("pricing~m2~" + k, "lei/m² – " + T[k].name, s.pricing.m2[k] || 700)).join("")}</div></div>
@@ -457,7 +464,46 @@ function vSettings() {
 }
 
 /* ---------- galerie modele ---------- */
-function applyModel(e2, m) { e2.lib = m ? m.id : null; if (!m) return; if (m.dxfId) { e2.model = "dxf"; e2.dxf = m.dxfId; if (!e2.dxfFit) e2.dxfFit = "umple"; getFile(m.dxfId).then(() => { parseDxfFile(m.dxfId); softUpdate(); }); } else e2.model = m.model; if (m.v && "v" in e2) e2.v = m.v; if (m.v && "vs" in e2) e2.vs = m.v; }
+const modelSrc = m => (FILES[m.photoId] || {}).data || m.img || "";
+// schimbarea sursei modelului: DXF propriu → model „dxf”; generat → nu mai poate rămâne pe DXF; galerie → se alege modelul
+function setSrc(el, src) {
+  if (src === "DXF propriu") { el.model = "dxf"; el.lib = null; }
+  else if (src === "generat de aplicație") { el.lib = null; if (!["valuri", "fante", "plin"].includes(el.model)) el.model = "valuri"; saveGen(el); }
+  else if (!el.lib) el.model = el.model === "dxf" && !el.dxf ? "valuri" : el.model;
+}
+// modelele generate intră singure în galerie (decizie Alex, 28.12.2026); la reglaje succesive pe același element
+// rămâne doar ultima variantă, dacă cea de dinainte nu e folosită nicăieri
+const GEN_K = ["model", "v", "vs", "vj", "A", "fw", "fp", "flmin", "flmax"];
+function genName(par) {
+  if (par.model === "fante") return `Fante rotunjite ${par.fw}×${par.flmin}–${par.flmax}, pas ${par.fp}`;
+  const v = par.v ?? par.vs; return `Valuri ${v}${par.vj ? " + " + par.vj + " jos" : ""}, amplitudine ${par.A}`;
+}
+function genPreview(par) {
+  try {
+    const s = S(), q = { nm: "previz", bx: 0, by: 0, w: 1000, h: 700, model: par.model, nw: +(par.v ?? par.vs) || 0, A: +par.A || 0, lam: 1800, ph: .55,
+      fan: par.model === "fante" ? { w: +par.fw, pitch: +par.fp, lmin: +par.flmin, lmax: +par.flmax } : undefined };
+    const sl = G.patternFor(q, s, { shapes: () => [] }, { x0: 0, y0: 0, x1: 1000, y1: 700 });
+    const d = sl.map(pl => "M" + pl.map(([x, y]) => `${Math.round(x)},${Math.round(700 - y)}`).join("L") + "Z").join("");
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 1040 740"><rect x="0" y="0" width="1000" height="700" fill="#5b6066"/><path d="${d}" fill="#fff"/></svg>`;
+    return "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svg)));
+  } catch (err) { console.error(err); return ""; }
+}
+function saveGen(el) {
+  if (!el || G.srcOf(el) !== "generat de aplicație" || !["valuri", "fante"].includes(el.model)) return;
+  const par = { model: el.model }, has = k => T[el.t].f.some(x => x[0] === k);
+  const keys = el.model === "fante" ? ["fw", "fp", "flmin", "flmax"] : ["v", "vs", "vj", "A"];
+  for (const k of keys) if (has(k) && G.fieldOn(el, k)) { const v = +el[k]; if (!(v >= (k === "vj" ? 0 : 1))) return; par[k] = v; }
+  if (!ST.models) ST.models = [];
+  const sig = JSON.stringify(par), used = id => ST.projects.some(p => p.els.some(x => x.lib === id));
+  let m = ST.models.find(x => x.gen && x.sig === sig);
+  const prev = el.genId && ST.models.find(x => x.id === el.genId && x.gen);
+  if (prev && prev !== m && prev.auto && !used(prev.id)) { if (m) ST.models.splice(ST.models.indexOf(prev), 1); else { Object.assign(prev, { sig, par, name: genName(par), model: par.model, v: par.v ?? par.vs, img: genPreview(par) }); m = prev; } }
+  if (!m) { m = { id: uid(), gen: true, auto: true, sig, par, name: genName(par), cat: "gard și porți", model: par.model, v: par.v ?? par.vs, img: genPreview(par) }; ST.models.push(m); }
+  el.genId = m.id; save();
+}
+function applyModel(e2, m) { e2.lib = m ? m.id : null; if (!m) return; e2.src = "galerie";
+  if (m.par) { const has = k => T[e2.t].f.some(x => x[0] === k); for (const [k, v] of Object.entries(m.par)) { if (has(k)) e2[k] = v; else if (k === "v" && has("vs")) e2.vs = v; else if (k === "vs" && has("v")) e2.v = v; } return; }
+  if (m.dxfId) { e2.model = "dxf"; e2.dxf = m.dxfId; if (!e2.dxfFit) e2.dxfFit = "umple"; getFile(m.dxfId).then(() => { parseDxfFile(m.dxfId); softUpdate(); }); } else e2.model = m.model; if (m.v && "v" in e2) e2.v = m.v; if (m.v && "vs" in e2) e2.vs = m.v; }
 async function mergeLibrary() {
   try { const j = await (await fetch("modele/index.json")).json(), rm = new Set(ST.libRemoved || []);
     for (const L of j.models) { if (rm.has(L.id) || ST.models.some(m => m.id === L.id)) continue; ST.models.push({ id: L.id, std: true, nr: L.nr, name: L.name, cat: "gard și porți", model: "dxf", photoId: "lib:" + L.photo, dxfId: "lib:" + L.shapes }); }
@@ -466,22 +512,22 @@ async function mergeLibrary() {
 }
 function openPicker(i) {
   const e = curP().els[i];
-  $("dlgBody").innerHTML = `<h3>Alege modelul</h3><div class="pickgrid">${ST.models.map(m => `<button class="pk${e.lib === m.id ? " on" : ""}" data-pickm="${i}~${m.id}"><img loading="lazy" src="${(FILES[m.photoId] || {}).data || ""}" alt=""><span>${esc(m.name)}</span></button>`).join("")}</div>`;
+  $("dlgBody").innerHTML = `<h3>Alege modelul</h3><div class="pickgrid">${ST.models.map(m => `<button class="pk${e.lib === m.id ? " on" : ""}" data-pickm="${i}~${m.id}"><img loading="lazy" src="${modelSrc(m)}" alt=""><span>${esc(m.name)}</span></button>`).join("")}</div>`;
   $("dlg").showModal();
 }
-function modelImgs(p) { const ids = [...new Set(p.els.map(e => e.lib).filter(Boolean))]; return ids.map(id => ST.models.find(m => m.id === id)).filter(Boolean).map(m => ({ name: m.name, src: (FILES[m.photoId] || {}).data })).filter(m => m.src); }
+function modelImgs(p) { const ids = [...new Set(p.els.map(e => e.lib).filter(Boolean))]; return ids.map(id => ST.models.find(m => m.id === id)).filter(Boolean).map(m => ({ name: m.name, src: modelSrc(m) })).filter(m => m.src); }
 function vModels() {
   const ms = ST.models || [];
   return `<div class="card"><h2>Galerie modele</h2><p class="note">Modelele apar în configurator la „Model din galerie”. Dacă un model are DXF, decupajul se taie exact după DXF; poza apare în ofertă.</p>
    <div class="grid"><div class="f"><label for="mdName">Nume model</label><input id="mdName" placeholder="ex. Valuri 3 rânduri"></div>
    <div class="f"><label for="mdCat">Pentru</label><select id="mdCat"><option>gard și porți</option><option>porți</option><option>gard</option><option>balustradă</option></select></div>
-   <div class="f"><label for="mdType">Decupaj (dacă nu are DXF)</label><select id="mdType"><option value="valuri">valuri</option><option value="fante">fante</option><option value="plin">tablă plină</option></select></div>
+   <div class="f"><label for="mdType">Decupaj (dacă nu are DXF)</label><select id="mdType"><option value="valuri">valuri</option><option value="fante">fante cu capete rotunde</option><option value="plin">tablă plină</option></select></div>
    <div class="f"><label for="mdV">Număr valuri / rânduri</label><input id="mdV" type="number" value="3"></div>
    <div class="f"><label for="mdPh">Poză</label><input id="mdPh" type="file" accept="image/*" multiple></div>
    <div class="f"><label for="mdDxf">DXF decupaj (opțional)</label><input id="mdDxf" type="file" accept=".dxf"></div></div>
    <div class="bar"><button class="pri" id="mdAdd">Adaugă model</button><span class="note">Dacă alegi mai multe poze fără nume, se creează câte un model pentru fiecare poză.</span>${(ST.libRemoved || []).length ? `<button id="mdStd">Readaugă modelele standard șterse</button>` : ""}</div></div>
-   <div class="files">${ms.map((m, i) => { const ph = FILES[m.photoId]; return `<figure>${ph ? `<img loading="lazy" src="${ph.data}" alt="">` : `<div class="empty" style="height:130px">fără poză</div>`}
-    <figcaption><input class="in" data-mod="${i}~name" value="${esc(m.name)}" aria-label="Nume model"> ${esc(m.cat || "")} · ${m.dxfId ? `${m.std ? "model standard" : "DXF (" + ((SHAPES[m.dxfId] || []).length) + " contururi)"}` : esc(m.model) + (m.v ? " · " + m.v : "")}</figcaption>
+   <div class="files">${ms.map((m, i) => { const ph = modelSrc(m); return `<figure>${ph ? `<img loading="lazy" src="${ph}" alt="">` : `<div class="empty" style="height:130px">fără poză</div>`}
+    <figcaption><input class="in" data-mod="${i}~name" value="${esc(m.name)}" aria-label="Nume model"> ${esc(m.cat || "")} · ${m.dxfId ? `${m.std ? "model standard" : "DXF (" + ((SHAPES[m.dxfId] || []).length) + " contururi)"}` : m.gen ? "generat de aplicație" : esc(SEL_LBL[m.model] || m.model) + (m.v ? " · " + m.v : "")}</figcaption>
     <div class="bar"><button class="sm del" data-mdrm="${i}">Șterge</button></div></figure>`; }).join("") || `<div class="empty">Niciun model încă.</div>`}</div>`;
 }
 async function addModel() {
@@ -593,22 +639,27 @@ function softUpdate() {
   p.lastPrice = R.price; save();
   const k = $("kpis"); if (k) k.innerHTML = kpis();
   setFront();
-  R.els.forEach((b, i) => { const r = $("res" + i), w = $("warn" + i); if (r) r.innerHTML = resLine(b); if (w) w.innerHTML = b.warn.map(x => `<div class="warn">${esc(x)}</div>`).join(""); });
+  R.els.forEach((b, i) => { const r = $("res" + i), w = $("warn" + i); if (r) r.innerHTML = resLine(b); if (w) w.innerHTML = b.warn.map(x => `<div class="warn">${esc(x)}</div>`).join("");
+    // câmpurile lipsă se înroșesc / se curăță pe loc, fără redesenarea formularului
+    document.querySelectorAll(`#el${i} [data-k]`).forEach(x => { const m = (b.missing || []).includes(x.dataset.k); x.style.borderColor = m ? "#c0392b" : ""; x.style.background = m ? "#fdecea" : ""; x.style.color = m ? "#7a1f14" : ""; }); });
   if (VIEW === "oferta") { const o = $("offPrev"); if (o) o.innerHTML = offerHTML(p, { renders: (p.files || []).filter(f => f.kind === "randare").map(f => (FILES[f.id] || {}).data).filter(Boolean), models: modelImgs(p) }); }
 }
 document.addEventListener("input", e => {
   const t = e.target, p = curP();
-  if (t.dataset.e != null) { const el = p.els[+t.dataset.e]; el[t.dataset.k] = valOf(t); if (t.tagName === "SELECT" && t.dataset.k === "model") { compute(p); save(); render(); } else soft(); return; }
+  if (t.dataset.e != null) { const el = p.els[+t.dataset.e]; el[t.dataset.k] = valOf(t);
+    if (t.dataset.k === "src") setSrc(el, t.value);
+    if (t.tagName === "SELECT" && (t.dataset.k === "model" || t.dataset.k === "src")) { compute(p); save(); render(); } else soft(); return; }
   if (t.dataset.p) { setPath(p, t.dataset.p.replace(/\./g, "~"), valOf(t)); if (t.dataset.p === "clientName") { const c = ST.clients.find(c => c.name === t.value); p.clientId = c ? c.id : null; } soft(); return; }
-  if (t.dataset.s) { setPath(ST.settings, t.dataset.s, valOf(t)); save(); return; }
+  if (t.dataset.s) { setPath(ST.settings, t.dataset.s, valOf(t)); if (t.dataset.s === "tva") recalcTva(t.value); save(); return; }
   if (t.dataset.c) { setPath(ST.catalog, t.dataset.c, valOf(t)); save(); return; }
-  if (t.dataset.mod) { const [i, k] = t.dataset.mod.split("~"); ST.models[+i][k] = t.type === "number" ? +t.value : t.value; save(); return; }
+  if (t.dataset.mod) { const [i, k] = t.dataset.mod.split("~"); ST.models[+i][k] = t.type === "number" ? +t.value : t.value; if (k === "name") delete ST.models[+i].auto; save(); return; }
   if (t.dataset.cl) { const [i, k] = t.dataset.cl.split("~"); ST.clients[+i][k] = t.value; save(); return; }
   if (t.dataset.done) { p.prod.done[t.dataset.done] = t.checked; save(); return; }
   if (t.dataset.fk) { const f = p.files.find(x => x.id === t.dataset.fk); f.kind = t.value; if (f.kind === "dxf") parseDxfFile(f.id); save(); render(); }
 });
 document.addEventListener("change", e => {
   const t = e.target;
+  if (t.dataset.e != null && GEN_K.includes(t.dataset.k)) saveGen(curP().els[+t.dataset.e]);
   if (t.dataset.e != null && t.tagName === "SELECT") { compute(curP()); render(); }
   if (t.dataset.lib != null) { const e2 = curP().els[+t.dataset.lib], m = ST.models.find(x => x.id === t.value); e2.lib = t.value || null;
     applyModel(e2, m); save(); compute(curP()); render(); return; }
@@ -623,7 +674,7 @@ document.addEventListener("change", e => {
 });
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; const p = curP(), d = b.dataset;
-  if (d.add) { p.els.push({ ...G.defs(d.add, S().learn), id: uid() }); p.lastPrice = compute(p).price; save(); render(); toast("Adăugat: " + T[d.add].name); setTimeout(() => { const el = $("el" + (p.els.length - 1)); el && el.scrollIntoView({ behavior: "smooth" }); }, 50); }
+  if (d.add) { p.els.push({ ...G.defs(d.add, S().learn), src: (ST.models || []).length ? "galerie" : "generat de aplicație", id: uid() }); p.lastPrice = compute(p).price; save(); render(); toast("Adăugat: " + T[d.add].name); setTimeout(() => { const el = $("el" + (p.els.length - 1)); el && el.scrollIntoView({ behavior: "smooth" }); }, 50); }
   if (d.del) { if (b.dataset.confirm) { p.els.splice(+d.del, 1); save(); render(); } else { b.dataset.confirm = 1; b.textContent = "Confirmă ștergerea"; } return; }
   if (d.dup) { p.els.splice(+d.dup + 1, 0, { ...clone(p.els[+d.dup]), id: uid() }); save(); render(); }
   if (d.up) { const i = +d.up; if (i > 0) { [p.els[i - 1], p.els[i]] = [p.els[i], p.els[i - 1]]; save(); render(); } }
@@ -697,6 +748,18 @@ async function uploadFiles(list, kind) {
   save(); render();
 }
 function shrink(dataUrl, max = 2000) { return new Promise(res => { const img = new Image(); img.onload = () => { const s = Math.min(1, max / Math.max(img.width, img.height)); if (s >= 1) return res(dataUrl); const c = document.createElement("canvas"); c.width = img.width * s; c.height = img.height * s; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", .88)); }; img.onerror = () => res(dataUrl); img.src = dataUrl; }); }
+/* ---------- TVA: prețurile din catalog sunt cu TVA; la schimbarea cotei se recalculează (decizie Alex, 28.12.2026) ---------- */
+let TVA_OK = null;
+function recalcTva(raw) {
+  const nv = +raw; if (raw === "" || !Number.isFinite(nv) || nv < 0 || nv > 100) return;
+  if (TVA_OK == null) { TVA_OK = nv; return; }
+  if (nv === TVA_OK) return;
+  const f = (1 + nv / 100) / (1 + TVA_OK / 100), c = C();
+  for (const k in c.tubes) if (+c.tubes[k].price) c.tubes[k].price *= f;
+  for (const h of c.hw) if (+h.price) h.price *= f;
+  for (const m of c.mats) if (+m.leiKg) m.leiKg *= f;
+  TVA_OK = nv; toast(`Prețurile din catalog au fost recalculate pentru TVA ${nv}%`);
+}
 /* ---------- import PDF ---------- */
 let IMP = [];
 const num2 = s => { s = String(s).trim(); if (s.includes(",") && s.includes(".")) s = s.replace(/,/g, ""); else if (s.includes(",")) s = s.replace(",", "."); return +s; };
@@ -710,10 +773,14 @@ async function importPdf(file) {
     for (let i = 1; i <= pdf.numPages; i++) { const pg = await pdf.getPage(i), tc = await pg.getTextContent(), rows = {}; tc.items.forEach(it => { const y = Math.round(it.transform[5] / 3); (rows[y] = rows[y] || []).push(it); }); Object.keys(rows).sort((a, b) => b - a).forEach(y => lines.push(rows[y].sort((a, b) => a.transform[4] - b.transform[4]).map(x => x.str).join(" ").replace(/\s+/g, " ").trim())); }
     const full = lines.join("\n"), noVat = /TVA/i.test(full), vat = 1 + S().tva / 100, items = []; let last = null;
     const re = /^(\d{1,3})\s+(.+?)\s+(BUC|SET|KG|ML|M|PAC|PER|BUC\.)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)(?:\s+([\d.,]+))?$/i;
-    for (const l of lines) { const m = l.match(re); if (m) { last = { name: m[2], um: m[3], q: num2(m[4]), unit: num2(m[5]) }; items.push(last); } else if (last && l && !/^(Total|Greutate|Intocmit|TOTAL)/i.test(l) && !/\d+\.\d{2}\s*$/.test(l) && !/RON|TOTAL|Kg\b/i.test(l) && /[a-z]{3}/i.test(l) && l.length < 60) { last.name += " " + l; last = null; } }
+    const aprox = (a, b) => Math.abs(a - b) <= Math.max(0.05, 0.02 * Math.abs(b));
+    for (const l of lines) { const m = l.match(re); if (m) { const q = num2(m[4]), unit = num2(m[5]), c6 = num2(m[6]), c7 = m[7] != null ? num2(m[7]) : null;
+        // coloana 6 = cant × preț unitar → prețul e fără TVA dacă a 7-a e TVA-ul (sau totalul cu TVA); altfel regula veche
+        const net = aprox(c6, q * unit) && c7 != null && (aprox(c7, c6 * (vat - 1)) || aprox(c7, c6 * vat)) ? true : aprox(c6, q * unit * vat) ? false : null;
+        last = { name: m[2], um: m[3], q, unit, net }; items.push(last); } else if (last && l && !/^(Total|Greutate|Intocmit|TOTAL)/i.test(l) && !/\d+\.\d{2}\s*$/.test(l) && !/RON|TOTAL|Kg\b/i.test(l) && /[a-z]{3}/i.test(l) && l.length < 60) { last.name += " " + l; last = null; } }
     const docNr = (full.match(/Nr\.?\s*Comanda\s*:?\s*(\S+)/i) || [])[1] || file.name;
-    IMP = items.map(it => { const pr = noVat ? it.unit * vat : it.unit; const t = mapItem(it.name, pr); return { ...it, pr, ...t, on: !!t.target }; });
-    out.innerHTML = IMP.length ? `<p>Document: <b>${esc(docNr)}</b> · ${IMP.length} poziții · prețuri ${noVat ? "fără TVA (se adaugă " + S().tva + "%)" : "cu TVA"}</p><div class="scroll"><table class="stack"><thead><tr><th>Aplică</th><th>Poziție document</th><th>Se potrivește cu</th><th class="n">Preț vechi</th><th class="n">Preț nou</th></tr></thead><tbody>${IMP.map((x, i) => `<tr><td><input type="checkbox" data-impi="${i}" ${x.on ? "checked" : ""} style="width:22px;height:22px" aria-label="Aplică"></td><td>${esc(x.name)}</td><td>${esc(x.label || "produs nou (feronerie)")}</td><td class="n">${x.old != null ? lei(x.old) : "–"}</td><td class="n">${lei(x.newPrice)}</td></tr>`).join("")}</tbody></table></div><div class="bar"><button class="pri" data-imp="1">Aplică prețurile selectate</button></div>` : `<div class="warn">Nu am găsit poziții de produs în acest PDF. Trimite-mi documentul în Claude și adaug formatul.</div>`;
+    IMP = items.map(it => { const pr = (it.net ?? noVat) ? it.unit * vat : it.unit; const t = mapItem(it.name, pr); return { ...it, pr, ...t, on: !!t.target }; });
+    out.innerHTML = IMP.length ? `<p>Document: <b>${esc(docNr)}</b> · ${IMP.length} poziții · prețuri ${items.some(x => x.net != null) ? "recunoscute pe fiecare rând din coloanele documentului (fără TVA → se adaugă " + S().tva + "%)" : noVat ? "fără TVA (se adaugă " + S().tva + "%)" : "cu TVA"}</p><div class="scroll"><table class="stack"><thead><tr><th>Aplică</th><th>Poziție document</th><th>Se potrivește cu</th><th class="n">Preț vechi</th><th class="n">Preț nou</th></tr></thead><tbody>${IMP.map((x, i) => `<tr><td><input type="checkbox" data-impi="${i}" ${x.on ? "checked" : ""} style="width:22px;height:22px" aria-label="Aplică"></td><td>${esc(x.name)}</td><td>${esc(x.label || "produs nou (feronerie)")}</td><td class="n">${x.old != null ? lei(x.old) : "–"}</td><td class="n">${lei(x.newPrice)}</td></tr>`).join("")}</tbody></table></div><div class="bar"><button class="pri" data-imp="1">Aplică prețurile selectate</button></div>` : `<div class="warn">Nu am găsit poziții de produs în acest PDF. Trimite-mi documentul în Claude și adaug formatul.</div>`;
     IMP.src = `Import ${docNr} ${today()}`;
     out.addEventListener("change", ev => { const i = ev.target.dataset.impi; if (i != null) IMP[+i].on = ev.target.checked; });
   } catch (e) { out.innerHTML = `<div class="warn">Nu am putut citi PDF-ul (${esc(e.message || e)}).</div>`; }
@@ -747,7 +814,7 @@ async function restore(file) { try { const j = JSON.parse(await file.text()); if
   else deepMerge(ST, freshState());
   if (!ST.models) ST.models = [];
   // feroneria nouă din aplicație ajunge și în catalogul salvat (fără să schimbe prețurile existente)
-  for (const h of D.hw) { const x = ST.catalog.hw.find(y => y.id === h.id); if (!x) ST.catalog.hw.push(clone(h)); else if (h.kgPair && x.kgPair == null) { x.kgPair = h.kgPair; x.M = h.M; if (/^Balama reglabilă 25-/.test(x.name)) x.name = h.name; } }
+  for (const h of D.hw) { const x = ST.catalog.hw.find(y => y.id === h.id); if (!x) ST.catalog.hw.push(clone(h)); else { if (h.kgPair && x.kgPair == null) { x.kgPair = h.kgPair; x.M = h.M; if (/^Balama reglabilă 25-/.test(x.name)) x.name = h.name; } if (h.inc && x.inc == null) { x.inc = clone(h.inc); if (/\(2 cărucioare \+ accesorii\)/.test(x.name)) x.name = h.name; } } }
   await mergeLibrary();
   await loadFiles(curP());
   save(); route();

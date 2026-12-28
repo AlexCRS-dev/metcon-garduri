@@ -57,7 +57,7 @@ window.MC_DATA = (() => {
     { id: "25-306", cat: "balama", name: "Balama reglabilă de sudat, bază rotundă Ø60, bolț Ø20 (Stift 25-306)", M: 20, kgPair: 300, price: 29.92, src: "stift.ro", supplier: "Stift" },
     { id: "25-307", cat: "balama", name: "Balama reglabilă de sudat, bază rotundă Ø65, bolț Ø24 (Stift 25-307)", M: 24, kgPair: 450, price: 45.27, src: "stift.ro", supplier: "Stift" },
     { id: "25-330", cat: "pivot", name: "Suport cu pivot pentru balama 25-330", price: +(14.15 * TVA).toFixed(2), src: "Stift ofertă", supplier: "Stift" },
-    { id: "25-240/XS/KIT", cat: "kit", name: "Kit autoportantă 350 kg 25-240/XS (2 cărucioare + accesorii)", price: +(349.96 * TVA).toFixed(2), kg: 350, maxL: 0, rail: "25-230/XS", src: "Stift ofertă", supplier: "Stift" },
+    { id: "25-240/XS/KIT", cat: "kit", name: "Kit autoportantă 350 kg 25-240/XS (2 cărucioare, rolă capăt, primitor, capăt șină; fără șină)", price: +(349.96 * TVA).toFixed(2), kg: 350, maxL: 0, inc: ["carucior", "rolaCapat", "primitor", "capacSina"], rail: "25-230/XS", src: "Stift ofertă", supplier: "Stift" },
     { id: "25-241/KIT", cat: "kit", name: "Kit autoportantă 350 kg 25-241 (8 role)", price: 595.08, kg: 350, maxL: 4000, rail: "25-231", src: "stift.ro", supplier: "Stift" },
     { id: "25-240/S/KIT", cat: "kit", name: "Kit autoportantă 500 kg 25-240/S", price: 739.75, kg: 500, maxL: 6000, rail: "25-230/S", src: "MatHaus (Stift: 785,01)", supplier: "MatHaus" },
     { id: "25-230/XS", cat: "sina", name: "Șină autoportantă 25-230/XS 60×60, 5,8 m", price: +(466.57 * TVA).toFixed(2), h: 60, L: 5800, src: "Stift ofertă", supplier: "Stift" },

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fișă de măsurători – scară · METCON STEEL GROUP</title>
+<style>
+  :root { --ink: #1d1f22; --mut: #5e6369; --line: #b9bec4; --acc: #34495e; }
+  * { box-sizing: border-box; }
+  body { font: 14px/1.45 "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink); margin: 0; background: #eceff1; }
+  .page { max-width: 210mm; margin: 12px auto; background: #fff; padding: 12mm 12mm 10mm; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid var(--acc); padding-bottom: 6px; margin-bottom: 10px; }
+  header b { font-size: 18px; letter-spacing: .5px; }
+  header span { color: var(--mut); font-size: 12px; }
+  h2 { font-size: 14px; margin: 14px 0 6px; padding: 3px 8px; background: #e8ecef; border-left: 4px solid var(--acc); }
+  table { width: 100%; border-collapse: collapse; }
+  td { border: 1px solid var(--line); padding: 5px 7px; vertical-align: top; }
+  td.l { width: 52%; }
+  td.l small { display: block; color: var(--mut); font-size: 11.5px; }
+  td.v { min-height: 26px; }
+  td.v input:not([type=checkbox]) { width: 100%; border: 0; font: inherit; background: transparent; }
+  td.v input[type=checkbox] { width: 15px; height: 15px; vertical-align: -3px; margin: 0 3px 0 0; }
+  .chk label { margin-right: 12px; white-space: nowrap; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+  .note { font-size: 12px; color: var(--mut); margin: 6px 0; }
+  .calc { border: 1px dashed var(--acc); padding: 8px 10px; margin-top: 8px; font-size: 13px; }
+  .calc input { width: 80px; font: inherit; }
+  .calc output { font-weight: 600; }
+  svg text { font: 12px "Segoe UI", Arial, sans-serif; fill: var(--ink); }
+  svg .d { stroke: #c0392b; stroke-width: 1.2; fill: none; }
+  svg text.r { fill: #c0392b; font-weight: 600; }
+  .bar { text-align: right; margin: 0 auto; max-width: 210mm; padding: 8px 0 0; }
+  .bar button { font: inherit; padding: 6px 14px; }
+  @media (max-width: 640px) { .page { padding: 10px; margin: 0; } .grid2 { grid-template-columns: 1fr; } td.l { width: 55%; } }
+  @media print { body { background: #fff; } .page { margin: 0; padding: 8mm; max-width: none; } .bar, .calc { display: none; } h2 { break-after: avoid; } table { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<div class="bar"><button onclick="print()">Printează / salvează PDF</button></div>
+<div class="page">
+<header><b>METCON STEEL GROUP</b><span>Fișă de măsurători la client – scară metalică</span></header>
+
+<table>
+  <tr><td class="l">Client</td><td class="v"><input></td></tr>
+  <tr><td class="l">Adresă</td><td class="v"><input></td></tr>
+  <tr><td class="l">Data · telefon</td><td class="v"><input></td></tr>
+  <tr><td class="l">Tipul scării</td><td class="v chk"><label><input type="checkbox"> dreaptă</label><label><input type="checkbox"> în L cu podest</label><label><input type="checkbox"> intrare / terasă</label></td></tr>
+  <tr><td class="l">Interior sau exterior</td><td class="v chk"><label><input type="checkbox"> interior</label><label><input type="checkbox"> exterior</label></td></tr>
+</table>
+
+<div class="grid2">
+<div>
+<h2>Desen (vedere laterală)</h2>
+<svg viewBox="0 0 340 230" width="100%" role="img" aria-label="Vedere laterală: înălțimea H, lungimea L, golul G, spațiul liber C">
+  <rect x="10" y="40" width="200" height="18" fill="#d9dde1" stroke="#7d848b"/>
+  <rect x="270" y="40" width="60" height="18" fill="#d9dde1" stroke="#7d848b"/>
+  <line x1="10" y1="200" x2="330" y2="200" stroke="#7d848b" stroke-width="3"/>
+  <polyline points="60,200 60,184 82,184 82,168 104,168 104,152 126,152 126,136 148,136 148,120 170,120 170,104 192,104 192,88 214,88 214,72 236,72 236,58 270,58" fill="none" stroke="#34495e" stroke-width="2"/>
+  <line x1="60" y1="200" x2="270" y2="58" stroke="#34495e" stroke-width="5" opacity=".35"/>
+  <line class="d" x1="300" y1="200" x2="300" y2="58"/><text class="r" x="306" y="135">H</text>
+  <line class="d" x1="60" y1="215" x2="270" y2="215"/><text class="r" x="160" y="228">L</text>
+  <line class="d" x1="210" y1="30" x2="270" y2="30"/><text class="r" x="234" y="24">G</text>
+  <line class="d" x1="148" y1="120" x2="148" y2="58"/><text class="r" x="153" y="95">C</text>
+  <text x="16" y="34">placa de sus</text><text x="16" y="194">pardoseala finită jos</text>
+</svg>
+<p class="note">H = de la pardoseala finită jos la pardoseala finită sus. C = spațiul liber deasupra treptei, până la placă sau grindă (minimum ~2,0 m).</p>
+</div>
+<div>
+<h2>A. Înălțimi</h2>
+<table>
+  <tr><td class="l">H – înălțimea de urcat<small>măsoară în 2 puncte, cu nivelă / laser</small></td><td class="v"><input placeholder="mm"></td></tr>
+  <tr><td class="l">Finisajul e pus? jos / sus<small>dacă nu: grosimea gresiei, parchetului, șapei</small></td><td class="v"><input placeholder="jos … mm · sus … mm"></td></tr>
+  <tr><td class="l">Grosimea plăcii de sus (cu finisaj)</td><td class="v"><input placeholder="mm"></td></tr>
+  <tr><td class="l">C – spațiu liber deasupra capului<small>cel mai jos punct: placă, grindă, tavan fals</small></td><td class="v"><input placeholder="mm"></td></tr>
+</table>
+<div class="calc">Calcul rapid: H <input id="H" type="number" placeholder="mm"> mm →
+  <output id="out">introdu H</output></div>
+</div>
+</div>
+
+<h2>B. În plan</h2>
+<table>
+  <tr><td class="l">L – lungimea disponibilă în plan<small>de la prima treaptă până la marginea golului / peretele de sus</small></td><td class="v"><input placeholder="mm"></td></tr>
+  <tr><td class="l">Lățimea disponibilă<small>perete–perete sau perete–margine liberă</small></td><td class="v"><input placeholder="mm"></td></tr>
+  <tr><td class="l">G – golul din placă: lungime × lățime</td><td class="v"><input placeholder="… × … mm"></td></tr>
+  <tr><td class="l">Poziția golului față de pereți (schiță pe verso)</td><td class="v"><input></td></tr>
+  <tr><td class="l">Sensul de urcare</td><td class="v chk"><label><input type="checkbox"> urcă spre stânga</label><label><input type="checkbox"> urcă spre dreapta</label></td></tr>
+  <tr><td class="l">Uși, ferestre, prize, calorifere în zonă<small>și sensul de deschidere al ușilor de la capete</small></td><td class="v"><input></td></tr>
+</table>
+
+<h2>C. Scară în L cu podest</h2>
+<table>
+  <tr><td class="l">Lungimea disponibilă pe rampa 1 / rampa 2</td><td class="v"><input placeholder="… / … mm"></td></tr>
+  <tr><td class="l">Unde e podestul (colțul) și ce dimensiune poate avea</td><td class="v"><input placeholder="… × … mm"></td></tr>
+  <tr><td class="l">Cota podestului, dacă e impusă (fereastră, ușă)</td><td class="v"><input placeholder="mm de la pardoseala de jos"></td></tr>
+  <tr><td class="l">Podestul stă pe pereți sau pe stâlpi?</td><td class="v chk"><label><input type="checkbox"> pe 2 pereți</label><label><input type="checkbox"> pe 1 perete + stâlpi</label><label><input type="checkbox"> pe stâlpi</label></td></tr>
+</table>
+
+<h2>D. Scară de intrare / terasă (2–6 trepte)</h2>
+<table>
+  <tr><td class="l">Înălțimea de la teren / trotuar la prag</td><td class="v"><input placeholder="mm"></td></tr>
+  <tr><td class="l">Panta terenului: cota la stânga / la dreapta</td><td class="v"><input placeholder="… / … mm"></td></tr>
+  <tr><td class="l">Adâncimea disponibilă până la alee / gard / limită</td><td class="v"><input placeholder="mm"></td></tr>
+  <tr><td class="l">Lățimea ușii și sensul de deschidere</td><td class="v"><input placeholder="mm · spre interior / exterior"></td></tr>
+  <tr><td class="l">Pe ce stă scara</td><td class="v chk"><label><input type="checkbox"> placă de beton existentă</label><label><input type="checkbox"> fundații noi</label><label><input type="checkbox"> stâlpi</label></td></tr>
+  <tr><td class="l">Podest la ușă? dimensiune</td><td class="v"><input placeholder="… × … mm"></td></tr>
+</table>
+
+<h2>E. Prinderi</h2>
+<table>
+  <tr><td class="l">Pereții: din ce sunt<small>beton, cărămidă plină / cu goluri, BCA, rigips (decide ancorele)</small></td><td class="v chk"><label><input type="checkbox"> beton</label><label><input type="checkbox"> cărămidă</label><label><input type="checkbox"> BCA</label><label><input type="checkbox"> rigips</label></td></tr>
+  <tr><td class="l">Jos: pe ce se prinde<small>atenție la încălzirea în pardoseală și la țevi</small></td><td class="v"><input></td></tr>
+  <tr><td class="l">Sus: fața plăcii sau buza golului? grosime</td><td class="v"><input></td></tr>
+</table>
+
+<h2>F. Trepte, balustradă, finisaj</h2>
+<table>
+  <tr><td class="l">Treptele</td><td class="v chk"><label><input type="checkbox"> tablă striată</label><label><input type="checkbox"> tablă decupată</label><label><input type="checkbox"> tavă lemn / piatră</label><label><input type="checkbox"> lemn / sticlă pe console</label><label><input type="checkbox"> îndoită la terți</label></td></tr>
+  <tr><td class="l">Lățimea treptei dorită</td><td class="v"><input placeholder="mm"></td></tr>
+  <tr><td class="l">Balustradă pe scară</td><td class="v chk"><label><input type="checkbox"> stânga</label><label><input type="checkbox"> dreapta</label><label><input type="checkbox"> ambele</label><label><input type="checkbox"> fără</label></td></tr>
+  <tr><td class="l">Balustradă sus, pe marginea golului / podest<small>lungimea marginii libere</small></td><td class="v"><input placeholder="mm"></td></tr>
+  <tr><td class="l">Umplutura · prinderea stâlpilor</td><td class="v chk"><label><input type="checkbox"> bare verticale</label><label><input type="checkbox"> panou tablă decupată</label> · <label><input type="checkbox"> deasupra</label><label><input type="checkbox"> lateral</label><label><input type="checkbox"> sudat pe vang</label></td></tr>
+  <tr><td class="l">Culoare / finisaj</td><td class="v"><input placeholder="ex. RAL 7016 martelat"></td></tr>
+</table>
+
+<h2>G. Poze de făcut</h2>
+<p class="note">☐ golul de sus, din jos și de sus · ☐ zona de jos unde pornește scara · ☐ fiecare perete pe care se prinde · ☐ ruleta pe H, cu nivelă · ☐ ușile și ferestrele din zonă · ☐ la exterior: terenul, pragul, panta.</p>
+<p class="note">Aplicația nu garantează rezistența: alegerea profilelor și a prinderilor rămâne la atelier; la lucrări publice sau mari se cere calcul de inginer.</p>
+</div>
+<script>
+  // relația lui Blondel: 2 × înălțime + adâncime ≈ 630 mm; înălțimea treptei optim 165–185 mm
+  const H = document.getElementById("H"), out = document.getElementById("out");
+  H.addEventListener("input", () => {
+    const h = +H.value;
+    if (!(h > 100)) { out.textContent = "introdu H (peste 100 mm)"; return; }
+    const n = Math.max(1, Math.round(h / 175)), r = h / n, g = Math.round(630 - 2 * r);
+    out.textContent = `${n} trepte de ${r.toFixed(1)} mm · adâncime ~${g} mm · lungime în plan ~${Math.round((n - 1) * g)} mm` + (r < 165 || r > 185 ? " (în afara 165–185: verifică)" : "");
+  });
+</script>
+</body>
+</html>

@@ -35,12 +35,19 @@ Rulare: `node --test test/` (Node, fără dependențe noi).
 
 T-16 proiectul duplicat păstrează fișierele · T-17 material dublu refuzat · T-20 desenul pe telefon se derulează în lateral, butoanele pe 2 coloane · R-2 raclele identice desenate toate · R-3 jocul raclă–soclu e câmp · O-8 repartizarea prețului cu prețul real al tablei.
 
+## Rezolvat în 1.0.13 (28.12.2026, după chestionar)
+- ✅ **T-6:** secțiunea „Model” are trei surse: **galerie** (implicit la elementele noi), **generat de aplicație** (valuri, fante cu capete rotunde, tablă plină) și **DXF propriu**. Se văd doar câmpurile sursei alese. Câmpurile goale sau 0 (valuri, amplitudine, fante, modelul din galerie, fișierul DXF) opresc elementul cu mesaj și se înroșesc pe loc, fără erori. Fantele au parametri pe element (lățime, pas, lungimi); pasul nu scade sub fantă + 15 mm. Modelele generate intră singure în galerie, cu previzualizare; la reglaje succesive pe același element rămâne doar ultima variantă.
+- ✅ **O-4:** importul proformelor recunoaște pe fiecare rând dacă prețul e fără TVA, din coloanele documentului.
+- ✅ **O-5:** schimbarea cotei TVA în Setări recalculează prețurile din catalog.
+- ✅ Kitul Stift 25-240/XS conține cărucioarele, rola de capăt, primitorul și capacul de șină: nu se mai adaugă separat.
+- Teste: 137 / 137.
+
 ## Rămâne de făcut / de hotărât
 
 - **De completat de Alex în Catalog (prețurile sunt 0):** rolă de capăt, primitor, capace și prelungire șină, tijă M8, nit-piuliță M8, conexpand M10. Și: ce conține exact kitul 25-240/XS (atunci aplicația nu mai adaugă separat ce e deja în kit).
 - **De confirmat de Alex:** distanța căruciorului 1 de marginea luminii (pus 100 mm) și distanța minimă D (pus 150 mm); capacitățile reale ale balamalelor Stift 25-314…25-317 (acum valorile prudente din DECIZII).
 - **Setări salvate:** finisajul implicit nou („martelat”) se vede doar la instalări noi. Pe dispozitivele existente se schimbă din Setări → Finisaj implicit.
-- **Nefăcut încă:** T-6 secțiunea „Model” în trei surse, cu galerie și modele generate · T-12 formula punții pe pantă (diferență sub 1 mm, în sigur) · R-4 racle înclinate și în treaptă · O-4 / O-5 TVA la import și în catalog · lungimea urechii ca câmp · biblioteca largă de profile · categoriile noi (culisantă pe roți, balustrade, scări – întrebările sunt în `SCARI-BALUSTRADE.md`).
+- **Nefăcut încă:** T-12 formula punții pe pantă (diferență sub 1 mm, în sigur) · R-4 racle înclinate și în treaptă · lungimea urechii ca câmp · biblioteca largă de profile · categoriile noi (culisantă pe roți, balustrade, scări – întrebările sunt în `SCARI-BALUSTRADE.md`).
 
 ---
 
