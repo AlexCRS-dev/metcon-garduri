@@ -16,11 +16,19 @@ window.MC_GEOM = (() => {
   // panoul de jos: proiectele vechi – cu valuri jos sau alt model = decupat, altfel plin (înainte lipsea tabla)
   const pJos = e => e.pjos || (+e.vj > 0 || e.model !== "valuri" ? "decupat" : "plin");
   // ce câmp se arată: o opțiune debifată își ascunde câmpurile, ca să nu mai fie „oprită” cu 0
+  // sursa modelului; proiectele vechi n-o au: cu model din galerie → galerie, cu DXF → DXF propriu, altfel generat
+  const SRC = ["galerie", "generat de aplicație", "DXF propriu"];
+  const srcOf = e => (SRC.includes(e.src) ? e.src : e.lib ? SRC[0] : e.model === "dxf" ? SRC[2] : SRC[1]);
+  const GEN = e => srcOf(e) === SRC[1];
+  const FANTE = ["fw", "fp", "flmin", "flmax"];
   function fieldOn(e, k) {
     if (!TYPES[e.t] || !TYPES[e.t].f.some(x => x[0] === k)) return true;
-    if (k === "dxf" || k === "dxfMode" || k === "dxfFit") return e.model === "dxf";
-    if (k === "v" || k === "vs" || k === "A") return e.model === "valuri";
-    if (k === "vj") return e.model === "valuri" && hasTrav(e) && pJos(e) === "decupat";
+    if (k === "model") return GEN(e);
+    if (k === "dxf") return srcOf(e) === SRC[2];
+    if (k === "dxfMode" || k === "dxfFit") return e.model === "dxf" && !GEN(e);
+    if (FANTE.includes(k)) return GEN(e) && e.model === "fante";
+    if (k === "v" || k === "vs" || k === "A") return GEN(e) && e.model === "valuri";
+    if (k === "vj") return GEN(e) && e.model === "valuri" && hasTrav(e) && pJos(e) === "decupat";
     if (k === "ax" || k === "pjos") return hasTrav(e);
     if (k === "bat" || k === "jbat" || k === "profB" || k === "lB") return onBat(e);
     if (k === "jinch") return !onBat(e);
@@ -30,7 +38,7 @@ window.MC_GEOM = (() => {
     return true;
   }
   // valoarea afișată în selector pentru câmpurile noi, la proiectele vechi
-  const selVal = (e, k) => (k === "trav" ? (hasTrav(e) ? "da" : "nu") : k === "cuBat" ? (onBat(e) ? "da" : "nu") : k === "pjos" ? pJos(e) : e[k]);
+  const selVal = (e, k) => (k === "src" ? srcOf(e) : k === "trav" ? (hasTrav(e) ? "da" : "nu") : k === "cuBat" ? (onBat(e) ? "da" : "nu") : k === "pjos" ? pJos(e) : e[k]);
   // câmpuri fără de care elementul nu se poate calcula (gol, 0 sau negativ = oprit, nu cote greșite)
   const REQ = { autoportanta: ["L", "HL", "intr", "car"], batanta2: ["L", "H"], batanta1: ["L", "H"], mica: ["L", "H"], racla: ["L", "H"], stalpi: ["Ltot", "H"] };
   const NE = { racla: ["decor", "soclu"] };
@@ -54,7 +62,9 @@ window.MC_GEOM = (() => {
   /* ---------- definiția tipurilor de elemente ---------- */
   // [cheie, etichetă, tip, implicit, opțiuni/ajutor]
   const COMMON = [
-    ["model", "Model decupaj", "sel", "valuri", ["valuri", "fante", "dxf", "plin"]],
+    ["src", "Sursa modelului", "sel", null, SRC],
+    ["model", "Model generat", "sel", "valuri", ["valuri", "fante", "plin"]],
+    ["fw", "Lățime fantă", "mm", 10], ["fp", "Pas între rânduri de fante", "mm", 55], ["flmin", "Lungime minimă fantă", "mm", 60], ["flmax", "Lungime maximă fantă", "mm", 240],
     ["mat", "Tablă (grosime + calitate)", "mat", "2-DC01"],
     ["dxf", "Fișier DXF model", "dxf", ""],
     ["dxfMode", "Aplicare DXF", "sel", "continuu", ["continuu", "per panou"]],
@@ -111,7 +121,8 @@ window.MC_GEOM = (() => {
     const pc = (mat, len, lab, cut, q = 1) => { for (let i = 0; i < q; i++) out.pieces.push({ mat, len: Math.round(len), lab, cut, el: idx }); };
     const hw = (id, q) => { if (id && id !== "-" && q > 0) out.hw[id] = (out.hw[id] || 0) + q; };
     const R = (x, y, w, h) => out.rects.push([x, y, w, h]);
-    const P = (nm, bx, by, w, h, o = {}) => out.panels.push({ nm, bx, by, w: Math.floor(w), h: Math.floor(h), mat: e.mat, model: e.model, el: idx, dxf: e.dxf, dxfMode: e.dxfMode, dxfFit: e.dxfFit, ...o });
+    const fan = e.model === "fante" ? { w: +e.fw, pitch: +e.fp, lmin: +e.flmin, lmax: +e.flmax } : undefined;
+    const P = (nm, bx, by, w, h, o = {}) => out.panels.push({ nm, bx, by, w: Math.floor(w), h: Math.floor(h), mat: e.mat, model: e.model, el: idx, dxf: e.dxf, dxfMode: e.dxfMode, dxfFit: e.dxfFit, fan, ...o });
     const anc = (k, q) => hw("FBN-M10", (S.ancPer[k] || 0) * q);
     // diagonala de verificare la asamblare: exterior, colț la colț (regula: diferență maximă 2 mm)
     const DG = (nm, w, h, q = 1) => out.diags.push({ nm, w: Math.round(w), h: Math.round(h), d: Math.round(Math.hypot(w, h)), q });
@@ -121,9 +132,13 @@ window.MC_GEOM = (() => {
     const travWarn = (T, H) => { const r = travRange(T, H); out.blocked = true; out.warn.push(r.max >= r.min
       ? `Axa traversei lipsește sau e în afara porții: trebuie între ${r.min} și ${r.max} mm de jos. Corectează axa sau alege „Traversă despărțitoare: nu” pentru un singur panou. Elementul nu intră în calcul până atunci.`
       : `Poarta e prea joasă pentru traversă (fiecare panou trebuie să aibă cel puțin ${PMIN} mm). Alege „Traversă despărțitoare: nu”. Elementul nu intră în calcul până atunci.`); };
-    const lipsa = [...(REQ[e.t] || []).filter(k => !(Number.isFinite(+e[k]) && +e[k] > 0) || e[k] === null || e[k] === ""), ...(NE[e.t] || []).filter(k => gol(e[k]))];
+    const are = k => TYPES[e.t].f.some(x => x[0] === k), poz = k => Number.isFinite(+e[k]) && +e[k] > 0 && e[k] !== null && e[k] !== "";
+    const src = srcOf(e), lm = src === SRC[0] ? (e.lib ? [] : ["src"]) : src === SRC[2] ? (e.dxf ? [] : ["dxf"])
+      : e.model === "valuri" ? ["v", "vs", "A"].filter(k => are(k) && !(poz(k) && +e[k] >= 1)) : e.model === "fante" ? FANTE.filter(k => are(k) && !poz(k)) : [];
+    const lipsa = [...(REQ[e.t] || []).filter(k => !(Number.isFinite(+e[k]) && +e[k] > 0) || e[k] === null || e[k] === ""), ...(NE[e.t] || []).filter(k => gol(e[k])), ...lm];
     if (lipsa.length) {
-      const et = lipsa.map(k => TYPES[e.t].f.find(x => x[0] === k)[1]);
+      const LB = { src: "modelul din galerie (butonul „Galerie…”)", v: "valuri (minimum 1; pentru tablă fără decupaj alege „plin”)", vs: "valuri (minimum 1; pentru tablă fără decupaj alege „plin”)" };
+      const et = [...new Set(lipsa.map(k => LB[k] || TYPES[e.t].f.find(x => x[0] === k)[1]))];
       out.blocked = true; out.area = 0; out.missing = lipsa;
       out.warn.push(`Completează: ${et.join(", ")}. Elementul nu intră în calcul până atunci.`);
       return out;
@@ -337,7 +352,7 @@ window.MC_GEOM = (() => {
   function rng(str) { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296; }
   function stadium(x0, x1, y, w) { const r = w / 2, o = []; for (let k = 0; k <= 10; k++) { const a = -Math.PI / 2 + Math.PI * k / 10; o.push([x1 - r + r * Math.cos(a), y + r * Math.sin(a)]); } for (let k = 0; k <= 10; k++) { const a = Math.PI / 2 + Math.PI * k / 10; o.push([x0 + r + r * Math.cos(a), y + r * Math.sin(a)]); } return o; }
   function fante(p, S) {
-    const F0 = D.settings.fante, w = pos(S.fante.w, F0.w), pitch = pos(S.fante.pitch, F0.pitch), lmin = pos(S.fante.lmin, F0.lmin), lmax = Math.max(lmin, pos(S.fante.lmax, F0.lmax));
+    const F0 = D.settings.fante, Fp = p.fan || {}, w = pos(Fp.w, pos(S.fante.w, F0.w)), pitch = Math.max(w + 15, pos(Fp.pitch, pos(S.fante.pitch, F0.pitch))), lmin = pos(Fp.lmin, pos(S.fante.lmin, F0.lmin)), lmax = Math.max(lmin, pos(Fp.lmax, pos(S.fante.lmax, F0.lmax)));
     const gmin = Math.max(0, +S.fante.gmin || 0), gmax = Math.max(gmin, +S.fante.gmax || 0), z = zone(p, S), r = rng(p.nm), res = [];
     for (let y = z.y0 + w / 2; y <= z.y1 - w / 2; y += pitch) {
       let x = z.x0 + r() * gmax;
@@ -475,5 +490,5 @@ window.MC_GEOM = (() => {
     return new Blob([...parts, ...cd, new Uint8Array(e.buffer)], { type: "application/zip" });
   }
 
-  return { TYPES, defs, build, hasTrav, fieldOn, selVal, outline, tabPos, patternFor, zone, optimize, nest, Bin, dxfWrite, dxfRead, zip, perim, bbox, td, kgmK, ascii };
+  return { TYPES, defs, build, hasTrav, fieldOn, selVal, srcOf, SRC, outline, tabPos, patternFor, zone, optimize, nest, Bin, dxfWrite, dxfRead, zip, perim, bbox, td, kgmK, ascii };
 })();
