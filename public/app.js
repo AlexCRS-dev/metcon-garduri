@@ -129,7 +129,13 @@ function compute(p) {
     const t = e.pieces.reduce((a, x) => a + x.len * ((C().tubes[x.mat] || {}).price || 0) / s.bar, 0), ar = e.panels.reduce((a, q) => a + q.w * q.h / 1e6, 0), tb = [...e.panels, ...e.plates].reduce((a, q) => { const mt = ctx.mat(q.mat) || { t: 2, leiKg: 7 }; return a + q.w * q.h / 1e6 * mt.t * 7.85 * mt.leiKg; }, 0);
     if (e.blocked) return 0; const h = Object.entries(e.hw).reduce((a, [k, q]) => a + q * ((ctx.hw(k) || {}).price || 0), 0); return t + tb + h + elLab[i] * s.cost.omZi + ar * 2 * s.cost.vopsireM2 + 1; });
   const shs = share.reduce((a, b) => a + b, 0) || 1; els.forEach((e, i) => e.price = price * share[i] / shs);
-  R = { els, pieces, byMat, cuts, parts, nests, tubeLines, sheetLines, hwLines, lines, cost, price, priceAdaos, priceM2, mode, profit: price - cost, steelKg, paintM2, laserM, panArea, totalArea, montZile, labDays };
+  // din tabul Ofertă: preț scris de mână pe element și rânduri în plus; se păstrează fără TVA, ca să nu depindă de cota aleasă
+  const OF = p.offer || {}, tv0 = 1 + s.tva / 100, ovs = OF.elPr || {}, extra = (OF.extra || []).filter(x => x && +x.v);
+  let prEd = false;
+  els.forEach((e, i) => { const v = ovs[p.els[i].id]; if (v != null && v !== "" && isFinite(+v)) { e.priceCalc = e.price; e.price = +v * tv0; e.prOv = true; prEd = true; } });
+  const extraG = extra.reduce((a, x) => a + +x.v * tv0, 0);
+  if (prEd || extra.length) price = els.reduce((a, e) => a + (e.price || 0), 0) + extraG;
+  R = { extraG, prEd, els, pieces, byMat, cuts, parts, nests, tubeLines, sheetLines, hwLines, lines, cost, price, priceAdaos, priceM2, mode, profit: price - cost, steelKg, paintM2, laserM, panArea, totalArea, montZile, labDays };
   return R;
 }
 
@@ -296,44 +302,87 @@ function vCosts() {
    <div class="bar"><button data-dl="devizcsv">Deviz intern (.csv)</button><button data-dl="deviz">Deviz intern (.html)</button></div>`;
 }
 /* ---------- ofertă ---------- */
-function offerHTML(p, imgs = {}) {
-  const s = S(), cl = client(p.clientId), dt = fdate(p.date), name = p.clientName || (cl && cl.name) || "", r = R, tv = 1 + s.tva / 100;
+// TVA pe ofertă: „inclus” (total cu TVA), „plus” (preț fără TVA, TVA se adaugă), „fara” (fără TVA); prețurile interne rămân cu cota din Setări
+const TVA_MOD = [["inclus", "TVA inclus în preț"], ["plus", "preț fără TVA (TVA se adaugă)"], ["fara", "fără TVA"]];
+function offTva(p) {
+  const s = S(), o = p.offer || {}, mode = TVA_MOD.some(m => m[0] === o.tvaMode) ? o.tvaMode : "inclus", rate = o.tva == null || o.tva === "" ? +s.tva : +o.tva, tv0 = 1 + s.tva / 100;
+  const fx = mode === "inclus" ? 1 + rate / 100 : 1, net = R.price / tv0;
+  return { mode, rate, tv0, fx, net, show: g => g / tv0 * fx, total: net * (mode === "inclus" ? 1 + rate / 100 : 1) };
+}
+// textul unui câmp din ofertă: ce a scris Alex sau textul calculat; „@cale” scrie direct în proiect (titlu, termen, denumire element)
+function offTxt(p, k, auto) { if (k.startsWith("@")) return auto; const t = (p.offer.txt || {})[k]; return t != null ? t : auto; }
+function offerHTML(p, imgs = {}, ed = false) {
+  const s = S(), cl = client(p.clientId), dt = fdate(p.date), name = p.clientName || (cl && cl.name) || "", r = R, tx = offTva(p);
+  const T = (k, auto, st = "") => { const v = offTxt(p, k, auto ?? ""); return ed ? `<span data-o="${esc(k)}" data-auto="${esc(auto ?? "")}" contenteditable="true" class="oe" style="${st}">${esc(v)}</span>` : (st ? `<span style="${st}">${esc(v)}</span>` : esc(v)); };
+  const on = (k, auto) => ed || offTxt(p, k, auto ?? "") !== ""; // un rând golit nu mai apare în ofertă
   const groups = { porti: r.els.filter(e => e.type !== "racla" && e.type !== "stalpi"), gard: r.els.filter(e => e.type === "racla" || e.type === "stalpi") };
-  const dot = [...new Set(r.hwLines.filter(x => /CISA|broasc|Kit|Mâner/i.test(x.name)).map(x => x.name.replace(/\s*·.*$/, "")))];
-  const models = [...new Set(p.els.map(e => e.model))], mats = [...new Set(p.els.map(e => matName(e.mat)))], frames = [...new Set(p.els.map(e => e.prof))];
-  const li = e => `<li><b>${esc(e.name)}</b>: ${esc(e.dimTxt || "")}${p.offer.showEl ? ` – <span style="white-space:nowrap">${lei(e.price)}</span>` : ""}</li>`;
+  const dot = [...new Set(r.hwLines.filter(x => ["broasca", "maner", "kit"].includes((ctx.hw(x.id) || {}).cat)).map(x => x.name.replace(/\s*·.*$/, "").replace(/\s*\((?:preț|2 cărucioare)[^)]*\)/, "")))];
+  const mats = [...new Set(p.els.map(e => matName(e.mat)))], frames = [...new Set(p.els.map(e => e.prof))];
+  const pr = v => `<span style="white-space:nowrap">${lei(tx.show(v))}</span>`;
+  const li = e => { const i = r.els.indexOf(e), id = p.els[i].id; return `<li><b>${T("@el:" + i + ":label", e.name)}</b>: ${T("ed:" + id, e.dimTxt || "")}${p.offer.showEl ? " – " + pr(e.price) : ""}</li>`; };
+  const extra = (p.offer.extra || []).filter(x => x && (+x.v || (x.t || "").trim()));
   const logo = `<img src="${imgs.logo || s.logo || LOGO_DEF}" alt="${esc(s.firma)}" style="height:58px;width:auto;max-width:260px;display:block">`;
+  const H3 = (k, auto, mt = 14) => `<h3 style="font:700 18px 'Barlow Condensed',Arial;margin:${mt}px 0 4px;color:#383e42">${T(k, auto)}</h3>`;
+  const spec = (k, lab, auto) => on(k, auto) ? `<li><b>${lab}:</b> ${T(k, auto)}</li>` : "";
+  const pachet = ["execuție", "vopsire", ...((p.transport ?? S().cost.transport) > 0 ? ["transport"] : []), ...(p.montaj.incl ? ["montaj"] : [])].join(", ").replace(/, ([^,]*)$/, " și $1");
+  const row = (a, b, big) => `<tr><td style="padding:${big ? "10px 8px;font:700 20px 'Barlow Condensed',Arial" : "8px;border-bottom:1px solid #ddd"}">${a}</td><td style="padding:${big ? "10px 8px;text-align:right;font:700 24px 'Barlow Condensed',Arial" : "8px;border-bottom:1px solid #ddd;text-align:right"}">${b}</td></tr>`;
+  const tot = tx.mode === "inclus" ? row("Valoare fără TVA", lei(tx.net)) + row(`TVA ${nf(tx.rate, tx.rate % 1 ? 1 : 0)}%`, lei(tx.total - tx.net)) + row("TOTAL GENERAL", lei(tx.total), 1)
+    : tx.mode === "plus" ? row("TOTAL fără TVA", lei(tx.net), 1) + `<tr><td colspan="2" style="padding:4px 8px;font-size:13px;color:#555">La această valoare se adaugă TVA ${nf(tx.rate, tx.rate % 1 ? 1 : 0)}% (${lei(tx.net * tx.rate / 100)}).</td></tr>`
+    : row("TOTAL GENERAL", lei(tx.net), 1);
+  let sec = 0; const nr = () => ++sec + ". ";
   return `<div style="font-family:Barlow,Arial,sans-serif;color:#1d2124;padding:36px 40px;font-size:14px;line-height:1.5">
   <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;border-bottom:4px solid #383e42;padding-bottom:12px">
    <div>${logo}<div style="font-size:12px;color:#555;margin-top:4px">${esc(s.adresa)}<br>${esc(s.tel)}${s.email ? " · " + esc(s.email) : ""}${s.site ? " · " + esc(s.site) : ""}${s.certificari ? "<br>" + esc(s.certificari) : ""}</div></div>
-   <div style="text-align:right"><div style="font:700 22px 'Barlow Condensed',Arial">OFERTĂ DE PREȚ</div>Nr. ${esc(p.nr)} / ${dt}<br>Valabilă ${posV(s.valab, D.settings.valab)} zile</div></div>
-  <p style="margin:16px 0 6px">Către: <b>${esc(name)}</b>${p.loc ? ", " + esc(p.loc) : ""}</p>
-  <p style="margin:0 0 12px">${esc(p.title || "Execuție și montaj gard și porți metalice")}</p>
-  ${groups.porti.length ? `<h3 style="font:700 18px 'Barlow Condensed',Arial;margin:14px 0 4px;color:#383e42">1. Porți</h3><ul style="margin:0;padding-left:18px">${groups.porti.map(li).join("")}</ul>` : ""}
-  ${groups.gard.length ? `<h3 style="font:700 18px 'Barlow Condensed',Arial;margin:14px 0 4px;color:#383e42">${groups.porti.length ? 2 : 1}. Împrejmuire gard</h3><ul style="margin:0;padding-left:18px">${groups.gard.map(li).join("")}</ul>` : ""}
-  <h3 style="font:700 18px 'Barlow Condensed',Arial;margin:16px 0 4px;color:#383e42">Specificații tehnice</h3>
+   <div style="text-align:right"><div style="font:700 22px 'Barlow Condensed',Arial">${T("hdr", "OFERTĂ DE PREȚ")}</div>Nr. ${esc(p.nr)} / ${dt}<br>${T("valab", `Valabilă ${posV(s.valab, D.settings.valab)} zile`)}</div></div>
+  <p style="margin:16px 0 6px">Către: <b>${T("catre", name + (p.loc ? ", " + p.loc : ""))}</b></p>
+  <p style="margin:0 0 12px">${T("@title", p.title || "Execuție și montaj gard și porți metalice")}</p>
+  ${groups.porti.length ? H3("h1", nr() + "Porți") + `<ul style="margin:0;padding-left:18px">${groups.porti.map(li).join("")}</ul>` : ""}
+  ${groups.gard.length ? H3("h2", nr() + "Împrejmuire gard") + `<ul style="margin:0;padding-left:18px">${groups.gard.map(li).join("")}</ul>` : ""}
+  ${extra.length ? H3("h4", nr() + "Alte poziții") + `<ul style="margin:0;padding-left:18px">${extra.map(x => `<li>${esc(x.t || "Poziție")}${+x.v ? ": " + pr(+x.v * tx.tv0).replace(">-", ">−") : ""}</li>`).join("")}</ul>` : ""}
+  ${H3("h3", "Specificații tehnice", 16)}
   <ul style="margin:0;padding-left:18px">
-   <li><b>Structură:</b> cadru din țeavă rectangulară ${frames.map(f => f.replace(/x/g, "×")).join(", ")} mm, îmbinări sudate</li>
-   <li><b>Panouri:</b> tablă ${mats.join(", ")}, ${panouTxt(r)}</li>
-   <li><b>Finisaj:</b> ${esc(s.culoare)}</li>
-   ${dot.length ? `<li><b>Dotări:</b> ${dot.map(esc).join(", ")}</li>` : ""}
-   ${p.els.some(e => e.automat && e.automat !== "fără") ? `<li><b>Automatizare:</b> porțile sunt pregătite pentru automatizare; motoarele și cremaliera nu sunt incluse</li>` : ""}
-   ${p.offer.note ? `<li>${esc(p.offer.note)}</li>` : ""}</ul>
+   ${spec("sStr", "Structură", `cadru din țeavă rectangulară ${frames.map(f => f.replace(/x/g, "×")).join(", ")} mm, îmbinări sudate`)}
+   ${spec("sPan", "Panouri", `tablă ${mats.join(", ")}, ${panouTxt(r)}`)}
+   ${spec("sFin", "Finisaj", s.culoare || "")}
+   ${dot.length ? spec("sDot", "Dotări", dot.join(", ")) : ""}
+   ${p.els.some(e => e.automat && e.automat !== "fără") ? spec("sAut", "Automatizare", "porțile sunt pregătite pentru automatizare; motoarele și cremaliera nu sunt incluse") : ""}
+   ${p.offer.note || ed ? `<li>${T("@offer.note", p.offer.note || "")}</li>` : ""}</ul>
   <table style="width:100%;border-collapse:collapse;margin-top:18px;font-size:15px">
-   <tr style="background:#383e42;color:#fff"><td style="padding:8px">Pachet complet</td><td style="padding:8px;text-align:right">${["execuție", "vopsire", ...((p.transport ?? S().cost.transport) > 0 ? ["transport"] : []), ...(p.montaj.incl ? ["montaj"] : [])].join(", ").replace(/, ([^,]*)$/, " și $1")}</td></tr>
-   <tr><td style="padding:8px;border-bottom:1px solid #ddd">Valoare fără TVA</td><td style="padding:8px;border-bottom:1px solid #ddd;text-align:right">${lei(r.price / tv)}</td></tr>
-   <tr><td style="padding:8px;border-bottom:1px solid #ddd">TVA ${s.tva}%</td><td style="padding:8px;border-bottom:1px solid #ddd;text-align:right">${lei(r.price - r.price / tv)}</td></tr>
-   <tr><td style="padding:10px 8px;font:700 20px 'Barlow Condensed',Arial">TOTAL GENERAL</td><td style="padding:10px 8px;text-align:right;font:700 24px 'Barlow Condensed',Arial">${lei(r.price)}</td></tr></table>
-  ${p.offer.promo ? `<p style="margin:6px 0;font-weight:600">${esc(p.offer.promo)}</p>` : ""}
-  <p style="margin-top:12px"><b>Plată:</b> ${esc(s.plata)}<br><b>Termen de execuție:</b> ${esc(p.offer.termen)}</p>
+   <tr style="background:#383e42;color:#fff"><td style="padding:8px">${T("pk1", "Pachet complet")}</td><td style="padding:8px;text-align:right">${T("pachet", pachet)}</td></tr>
+   ${tot}</table>
+  ${p.offer.promo || ed ? `<p style="margin:6px 0;font-weight:600">${T("@offer.promo", p.offer.promo || "")}</p>` : ""}
+  <p style="margin-top:12px">${on("plata", s.plata) ? `<b>Plată:</b> ${T("plata", s.plata || "")}<br>` : ""}<b>Termen de execuție:</b> ${T("@offer.termen", p.offer.termen || "")}</p>
+  ${on("final", "") && offTxt(p, "final", "") !== "" || ed ? `<p style="margin-top:8px">${T("final", "")}</p>` : ""}
   ${imgs.front ? `<div style="margin-top:18px"><div style="font-size:12px;color:#666;margin-bottom:4px">Vedere din față (schemă la scară)</div><img src="${imgs.front}" style="width:100%"></div>` : ""}
   ${(imgs.models || []).length ? `<div style="margin-top:18px;font-size:12px;color:#666">Model ales</div><div style="display:flex;gap:10px;flex-wrap:wrap">${imgs.models.map(m => `<figure style="margin:0;width:48%"><img src="${m.src}" style="width:100%;border-radius:4px"><figcaption style="font-size:12px">${esc(m.name)}</figcaption></figure>`).join("")}</div>` : ""}
   ${(imgs.renders || []).map(src => `<img src="${src}" style="width:100%;margin-top:14px;border-radius:4px">`).join("")}
-  <p style="font-size:12px;color:#777;margin-top:22px">Vă mulțumim! ${esc(s.firma)} · ${esc(s.tel)}</p></div>`;
+  <p style="font-size:12px;color:#777;margin-top:22px">${T("multu", `Vă mulțumim! ${s.firma} · ${s.tel}`)}</p></div>`;
 }
+const offPrev = p => offerHTML(p, { renders: (p.files || []).filter(f => f.kind === "randare").map(f => (FILES[f.id] || {}).data).filter(Boolean), models: modelImgs(p) }, true);
+// tabelul de prețuri din ofertă (prețurile se scriu cum apar în ofertă: cu sau fără TVA, după alegere)
+function offPrices(p) {
+  const tx = offTva(p), o = p.offer, cu = tx.mode === "inclus" ? "cu TVA" : "fără TVA";
+  const rows = R.els.map((e, i) => { const id = p.els[i].id, ov = (o.elPr || {})[id], calc = e.prOv ? e.priceCalc : e.price;
+    return `<tr><td>${i + 1}. ${esc(e.name)}</td><td class="n">${lei(tx.show(calc))}</td><td><input type="number" step="any" class="in" data-opr="${id}" value="${ov != null && ov !== "" ? Math.round(+ov * tx.fx * 100) / 100 : ""}" placeholder="${Math.round(tx.show(calc))}" style="max-width:130px"></td></tr>`; }).join("");
+  const ex = (o.extra || []).map((x, i) => `<tr><td><input class="in" data-ox="${i}~t" value="${esc(x.t || "")}" placeholder="ex. Închizătoare cu clanță / Reducere"></td><td></td><td><input type="number" step="any" class="in" data-ox="${i}~v" value="${+x.v ? Math.round(+x.v * tx.fx * 100) / 100 : ""}" placeholder="lei" style="max-width:130px"> <button data-oxdel="${i}" title="Șterge rândul">✕</button></td></tr>`).join("");
+  return `<table class="stack"><thead><tr><th>Poziție</th><th class="n">Calculat (${cu})</th><th>În ofertă (${cu})</th></tr></thead><tbody>${rows}${ex}</tbody>
+   <tfoot><tr><td>Total în ofertă</td><td></td><td><b>${lei(tx.mode === "inclus" ? tx.total : tx.net)}</b>${tx.mode === "plus" ? ` + TVA ${nf(tx.rate, tx.rate % 1 ? 1 : 0)}%` : ""}</td></tr></tfoot></table>
+   <p class="note">Profit la prețul din ofertă: <b>${lei(R.profit / tx.tv0)}</b> fără TVA (${nf(100 * R.profit / (R.price || 1), 1)}%).${R.profit < 0 ? " <b style=\"color:#c0392b\">Sub cost!</b>" : ""}</p>`;
+}
+// salvează un text scris direct pe ofertă; dacă e la fel cu textul calculat, nu se mai ține separat
+function offSave(p, t) {
+  const k = t.dataset.o, v = t.innerText.replace(/\s+/g, " ").trim(), auto = t.dataset.auto || "";
+  if (k.startsWith("@")) { const path = k.slice(1);
+    if (path.startsWith("el:")) { const [, i, f] = path.split(":"); p.els[+i][f] = v; const inp = $("lab" + i); if (inp) inp.value = v; }
+    else { setPath(p, path.replace(/\./g, "~"), v); const inp = document.querySelector(`[data-p="${path}"]`); if (inp) inp.value = v; } }
+  else { p.offer.txt = p.offer.txt || {}; if (v === auto) delete p.offer.txt[k]; else p.offer.txt[k] = v; }
+  save();
+}
+// totalul de sub tabelul de prețuri, fără să redesenăm câmpul în care se scrie
+function offPrTot(p) { const t = $("offPr"); if (!t) return; const tmp = document.createElement("div"); tmp.innerHTML = offPrices(p); const a = t.querySelector("tfoot"), b = tmp.querySelector("tfoot"); if (a && b) a.innerHTML = b.innerHTML; const n1 = t.querySelector("p.note"), n2 = tmp.querySelector("p.note"); if (n1 && n2) n1.innerHTML = n2.innerHTML; }
 function vOffer() {
-  const p = curP(), rends = (p.files || []).filter(f => f.kind === "randare");
-  afterFns.push(() => { $("offPrev").innerHTML = offerHTML(p, { front: "", renders: rends.map(f => (FILES[f.id] || {}).data).filter(Boolean), models: modelImgs(p) }); });
+  const p = curP(), rends = (p.files || []).filter(f => f.kind === "randare"), tx = offTva(p);
+  afterFns.push(() => { $("offPrev").innerHTML = offPrev(p); });
   return `<div class="card"><div class="grid">
    <div class="f"><label for="oT">Titlu lucrare</label><input id="oT" data-p="title" value="${esc(p.title || "")}"></div>
    <div class="f"><label for="oTe">Termen de execuție</label><input id="oTe" data-p="offer.termen" value="${esc(p.offer.termen)}"></div>
@@ -343,16 +392,29 @@ function vOffer() {
    <div class="f chk"><input type="checkbox" id="oSE" data-p="offer.showEl" ${p.offer.showEl ? "checked" : ""}><label for="oSE">Arată prețul pe fiecare element</label></div></div>
    <p class="note">Randările încărcate în Fișiere (tip „randare”) apar automat la finalul ofertei: ${rends.length} atașate.</p>
    <div class="bar"><button class="pri" data-dl="ofertaPdf">Descarcă oferta PDF</button><button data-dl="wa">Text pentru WhatsApp</button><button data-dl="ofertaHtml">Oferta (.html)</button></div></div>
+   <div class="card"><h3>Prețuri și TVA în ofertă</h3><div class="grid">
+    <div class="f"><label for="oTv">TVA în ofertă</label><select id="oTv" data-p="offer.tvaMode">${TVA_MOD.map(([v, l]) => `<option value="${v}" ${tx.mode === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+    <div class="f"><label for="oTr">Cota TVA (%)</label><input type="number" step="any" id="oTr" data-p="offer.tva" value="${p.offer.tva ?? ""}" placeholder="${S().tva}"></div></div>
+    <div id="offPr">${offPrices(p)}</div>
+    <div class="bar"><button id="oxAdd">+ Rând în ofertă</button><button id="oPrReset">Revino la prețurile calculate</button><button id="oTxReset">Revino la textele calculate</button></div>
+    <p class="note">Un preț scris aici înlocuiește prețul calculat al elementului. Un rând în plus poate fi o dotare (ex. închizătoare cu clanță) sau o reducere, cu valoare negativă. <b>Textele le modifici direct pe ofertă:</b> apeși pe orice text din foaia albă de mai jos și scrii. Un rând golit nu mai apare. PDF-ul, fișierul .html și textul pentru WhatsApp ies cu modificările tale.</p></div>
    <div class="offer" id="offPrev"></div>`;
 }
 function waText(p) {
-  const r = R, s = S(), name = p.clientName || "";
+  const r = R, s = S(), tx = offTva(p), O = (k, a) => offTxt(p, k, a ?? ""), name = O("catre", (p.clientName || "") + (p.loc ? ", " + p.loc : ""));
   const g1 = r.els.filter(e => e.type !== "racla" && e.type !== "stalpi"), g2 = r.els.filter(e => e.type === "racla" || e.type === "stalpi");
-  return `📄 OFERTĂ DE PREȚ ${p.nr} / ${fdate(p.date)}\n${name ? "Către: " + name + "\n" : ""}\n` +
-    (g1.length ? `1. PORȚI\n${g1.map(e => `* ${e.name}: ${e.dimTxt}`).join("\n")}\n\n` : "") +
-    (g2.length ? `${g1.length ? 2 : 1}. ÎMPREJMUIRE GARD\n${g2.map(e => `* ${e.name}: ${e.dimTxt}`).join("\n")}\n\n` : "") +
-    `🛠️ SPECIFICAȚII TEHNICE\n* Structură: țeavă rectangulară ${[...new Set(p.els.map(e => e.prof.replace(/x/g, "×")))].join(", ")} mm\n* Panouri: tablă ${[...new Set(p.els.map(e => matName(e.mat)))].join(", ")}, ${panouTxt(R)}\n* Finisaj: ${s.culoare}\n\n` +
-    `💰 OFERTA FINANCIARĂ\nPachet complet${p.montaj.incl ? " – execuție la cheie, cu montaj" : ""}\nTOTAL GENERAL: ${nf(r.price, 0)} LEI (TVA inclus)\n${p.offer.promo ? p.offer.promo + "\n" : ""}\nPlată: ${s.plata}\nTermen: ${p.offer.termen}\n\n${s.firma} · ${s.tel}`;
+  const it = e => { const i = r.els.indexOf(e); return `* ${e.name}: ${O("ed:" + p.els[i].id, e.dimTxt || "")}${p.offer.showEl ? " – " + nf(tx.show(e.price), 0) + " lei" : ""}`; };
+  const extra = (p.offer.extra || []).filter(x => x && (+x.v || (x.t || "").trim()));
+  const sp = [["sStr", "Structură", `țeavă rectangulară ${[...new Set(p.els.map(e => e.prof.replace(/x/g, "×")))].join(", ")} mm`], ["sPan", "Panouri", `tablă ${[...new Set(p.els.map(e => matName(e.mat)))].join(", ")}, ${panouTxt(R)}`], ["sFin", "Finisaj", s.culoare || ""]]
+    .map(([k, l, a]) => [l, O(k, a)]).filter(x => x[1]);
+  const rate = nf(tx.rate, tx.rate % 1 ? 1 : 0), totTxt = tx.mode === "inclus" ? `TOTAL GENERAL: ${nf(tx.total, 0)} LEI (TVA ${rate}% inclus)` : tx.mode === "plus" ? `TOTAL: ${nf(tx.net, 0)} LEI + TVA ${rate}%` : `TOTAL GENERAL: ${nf(tx.net, 0)} LEI`;
+  let n = 0;
+  return `📄 ${O("hdr", "OFERTĂ DE PREȚ")} ${p.nr} / ${fdate(p.date)}\n${name ? "Către: " + name + "\n" : ""}${p.title ? p.title + "\n" : ""}\n` +
+    (g1.length ? `${++n}. PORȚI\n${g1.map(it).join("\n")}\n\n` : "") +
+    (g2.length ? `${++n}. ÎMPREJMUIRE GARD\n${g2.map(it).join("\n")}\n\n` : "") +
+    (extra.length ? `${++n}. ALTE POZIȚII\n${extra.map(x => `* ${x.t || "Poziție"}${+x.v ? ": " + nf(+x.v * tx.fx, 0).replace(/^-/, "−") + " lei" : ""}`).join("\n")}\n\n` : "") +
+    `🛠️ SPECIFICAȚII TEHNICE\n${sp.map(([l, v]) => `* ${l}: ${v}`).join("\n")}${p.offer.note ? "\n* " + p.offer.note : ""}\n\n` +
+    `💰 OFERTA FINANCIARĂ\n${O("pk1", "Pachet complet")}${p.montaj.incl ? " – execuție la cheie, cu montaj" : ""}\n${totTxt}\n${p.offer.promo ? p.offer.promo + "\n" : ""}\n${O("plata", s.plata) ? "Plată: " + O("plata", s.plata) + "\n" : ""}Termen: ${p.offer.termen}${O("final", "") ? "\n" + O("final", "") : ""}\n\n${s.firma} · ${s.tel}`;
 }
 /* ---------- producție ---------- */
 function vProd() {
@@ -622,7 +684,7 @@ function dl(k) {
   if (k === "dxfAns") saveFile(`${sl}_vedere_ansamblu.dxf`, dxfAssembly());
   if (k === "ofertaPdf") offerPdf(p);
   if (k === "ofertaHtml") saveFile(`Oferta_${sl}.html`, docWrap("Oferta " + p.nr, offerHTML(p)));
-  if (k === "wa") { $("dlgBody").innerHTML = `<h3>Text pentru WhatsApp</h3><textarea id="waT" rows="18">${esc(waText(p))}</textarea><div class="bar"><button class="pri" id="waCopy">Copiază</button></div>`; $("dlg").showModal(); }
+  if (k === "wa") { $("dlgBody").innerHTML = `<h3>Text pentru WhatsApp</h3><p class="note" id="waNote">${p.offer.waTxt != null ? "Text modificat de tine (se păstrează). „Refă din ofertă” îl recalculează." : "Poți modifica textul aici; modificările se păstrează."}</p><textarea id="waT" rows="18">${esc(p.offer.waTxt ?? waText(p))}</textarea><div class="bar"><button class="pri" id="waCopy">Copiază</button><button id="waReset">Refă din ofertă</button></div>`; $("dlg").showModal(); }
   if (k === "comandaTxt") saveFile(`${sl}_comanda.txt`, orderText(p));
   if (k === "refPng") svgToPng(frontSVG(R, { print: true }), 3000).then(d => fetch(d).then(r => r.blob()).then(b => saveFile(`${sl}_referinta.png`, b)));
   if (k === "backup") backupJSON().then(j => saveFile(`metcon_backup_${today()}.json`, j));
@@ -642,13 +704,17 @@ function softUpdate() {
   R.els.forEach((b, i) => { const r = $("res" + i), w = $("warn" + i); if (r) r.innerHTML = resLine(b); if (w) w.innerHTML = b.warn.map(x => `<div class="warn">${esc(x)}</div>`).join("");
     // câmpurile lipsă se înroșesc / se curăță pe loc, fără redesenarea formularului
     document.querySelectorAll(`#el${i} [data-k]`).forEach(x => { const m = (b.missing || []).includes(x.dataset.k); x.style.borderColor = m ? "#c0392b" : ""; x.style.background = m ? "#fdecea" : ""; x.style.color = m ? "#7a1f14" : ""; }); });
-  if (VIEW === "oferta") { const o = $("offPrev"); if (o) o.innerHTML = offerHTML(p, { renders: (p.files || []).filter(f => f.kind === "randare").map(f => (FILES[f.id] || {}).data).filter(Boolean), models: modelImgs(p) }); }
+  if (VIEW === "oferta") { const o = $("offPrev"); if (o && !o.contains(document.activeElement)) o.innerHTML = offPrev(p); const t = $("offPr"); if (t && !t.contains(document.activeElement)) t.innerHTML = offPrices(p); else if (t) offPrTot(p); }
 }
 document.addEventListener("input", e => {
   const t = e.target, p = curP();
   if (t.dataset.e != null) { const el = p.els[+t.dataset.e]; el[t.dataset.k] = valOf(t);
     if (t.dataset.k === "src") setSrc(el, t.value);
     if (t.tagName === "SELECT" && (t.dataset.k === "model" || t.dataset.k === "src")) { compute(p); save(); render(); } else soft(); return; }
+  if (t.dataset.o != null) { offSave(p, t); return; }
+  if (t.dataset.opr != null) { const f = offTva(p).fx; p.offer.elPr = p.offer.elPr || {}; if (t.value === "") delete p.offer.elPr[t.dataset.opr]; else p.offer.elPr[t.dataset.opr] = +t.value / f; soft(); return; }
+  if (t.dataset.ox != null) { const [i, k] = t.dataset.ox.split("~"), x = p.offer.extra[+i]; if (k === "v") x.v = t.value === "" ? 0 : +t.value / offTva(p).fx; else x.t = t.value; soft(); return; }
+  if (t.id === "waT") { p.offer.waTxt = t.value; save(); return; }
   if (t.dataset.p) { setPath(p, t.dataset.p.replace(/\./g, "~"), valOf(t)); if (t.dataset.p === "clientName") { const c = ST.clients.find(c => c.name === t.value); p.clientId = c ? c.id : null; } soft(); return; }
   if (t.dataset.s) { setPath(ST.settings, t.dataset.s, valOf(t)); if (t.dataset.s === "tva") recalcTva(t.value); save(); return; }
   if (t.dataset.c) { setPath(ST.catalog, t.dataset.c, valOf(t)); save(); return; }
@@ -672,6 +738,9 @@ document.addEventListener("change", e => {
   if (t.id === "logoUp") { const r = new FileReader(); r.onload = () => { S().logo = r.result; save(); render(); }; r.readAsDataURL(t.files[0]); }
   if (t.id === "bkUp") restore(t.files[0]);
 });
+// textele scrise direct pe ofertă: Enter încheie rândul, lipirea aduce doar text simplu
+document.addEventListener("keydown", e => { const t = e.target; if (t.dataset && t.dataset.o != null && e.key === "Enter") { e.preventDefault(); t.blur(); } });
+document.addEventListener("paste", e => { const t = e.target.closest && e.target.closest("[data-o]"); if (!t) return; e.preventDefault(); const x = (e.clipboardData || window.clipboardData).getData("text/plain").replace(/\s+/g, " "); document.execCommand("insertText", false, x); });
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; const p = curP(), d = b.dataset;
   if (d.add) { p.els.push({ ...G.defs(d.add, S().learn), src: (ST.models || []).length ? "galerie" : "generat de aplicație", id: uid() }); p.lastPrice = compute(p).price; save(); render(); toast("Adăugat: " + T[d.add].name); setTimeout(() => { const el = $("el" + (p.els.length - 1)); el && el.scrollIntoView({ behavior: "smooth" }); }, 50); }
@@ -679,6 +748,11 @@ document.addEventListener("click", e => {
   if (d.dup) { p.els.splice(+d.dup + 1, 0, { ...clone(p.els[+d.dup]), id: uid() }); save(); render(); }
   if (d.up) { const i = +d.up; if (i > 0) { [p.els[i - 1], p.els[i]] = [p.els[i], p.els[i - 1]]; save(); render(); } }
   if (d.dl) dl(d.dl);
+  if (b.id === "oxAdd") { (p.offer.extra = p.offer.extra || []).push({ t: "", v: 0 }); save(); render(); return; }
+  if (d.oxdel != null) { p.offer.extra.splice(+d.oxdel, 1); compute(p); save(); render(); return; }
+  if (b.id === "oPrReset") { p.offer.elPr = {}; p.offer.extra = []; compute(p); save(); render(); toast("Prețurile din ofertă sunt din nou cele calculate"); return; }
+  if (b.id === "oTxReset") { p.offer.txt = {}; save(); render(); toast("Textele din ofertă sunt din nou cele calculate"); return; }
+  if (b.id === "waReset") { delete p.offer.waTxt; save(); $("waT").value = waText(p); const n = $("waNote"); if (n) n.textContent = ""; return; }
   if (d.open) { ST.cur = d.open; save(); loadFiles(curP()).then(() => go("configurator")); }
   if (d.pdup) { const src = ST.projects.find(x => x.id === d.pdup), c = clone(src); c.id = uid(); c.nr = S().nextOffer++; c.status = "ofertă"; c.date = today(); c.prod = { done: {}, consumed: false }; c.comanda = { trimisa: false, primita: false }; c.files = clone(src.files || []); ST.projects.push(c); save(); render(); toast("Proiect duplicat"); }
   if (d.prm) { if (b.dataset.confirm) { ST.projects = ST.projects.filter(x => x.id !== d.prm); if (ST.cur === d.prm) ST.cur = null; save(); render(); } else { b.dataset.confirm = 1; b.textContent = "Sigur?"; } return; }

@@ -35,6 +35,18 @@ Rulare: `node --test test/` (Node, fără dependențe noi).
 
 T-16 proiectul duplicat păstrează fișierele · T-17 material dublu refuzat · T-20 desenul pe telefon se derulează în lateral, butoanele pe 2 coloane · R-2 raclele identice desenate toate · R-3 jocul raclă–soclu e câmp · O-8 repartizarea prețului cu prețul real al tablei.
 
+## Făcut în 1.0.16 (cerere Alex, 29.12.2026)
+- **Ofertă editabilă live:**
+  - textele se modifică direct pe foaia ofertei; un rând golit nu mai apare;
+  - preț propriu pe fiecare element;
+  - rânduri în plus (dotări sau reduceri);
+  - TVA ales pe ofertă: inclus, se adaugă sau fără TVA, cu cota proprie;
+  - PDF-ul, fișierul .html și textul pentru WhatsApp ies cu modificările; textul WhatsApp modificat se păstrează.
+- **Închizători:**
+  - câmp „Închizătoare” la poarta mică și la batante;
+  - în catalog: CISA electromagnetică, broască mecanică cu clanță și yală, zăvor simplu; prețurile se schimbă în Catalog;
+  - batantele au implicit „fără”, ca să nu se schimbe cazul de referință.
+
 ## Rezolvat în 1.0.13 (28.12.2026, după chestionar)
 - ✅ **T-6:** secțiunea „Model” are trei surse: **galerie** (implicit la elementele noi), **generat de aplicație** (valuri, fante cu capete rotunde, tablă plină) și **DXF propriu**. Se văd doar câmpurile sursei alese. Câmpurile goale sau 0 (valuri, amplitudine, fante, modelul din galerie, fișierul DXF) opresc elementul cu mesaj și se înroșesc pe loc, fără erori. Fantele au parametri pe element (lățime, pas, lungimi); pasul nu scade sub fantă + 15 mm. Modelele generate intră singure în galerie, cu previzualizare; la reglaje succesive pe același element rămâne doar ultima variantă.
 - ✅ **O-4:** importul proformelor recunoaște pe fiecare rând dacă prețul e fără TVA, din coloanele documentului.

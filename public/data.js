@@ -73,6 +73,8 @@ window.MC_DATA = (() => {
     { id: "GHIDAJ-SUS", cat: "ghidaj", name: "Ghidaj superior cu role autoportantă", price: 150, src: "estimat", supplier: "Stift" },
     { id: "OPR-CENTRAL", cat: "opritorCentral", name: "Opritor central + zăvor poartă batantă", price: 100, src: "estimat", supplier: "Stift" },
     { id: "CISA-EM", cat: "broasca", name: "Broască electromagnetică CISA + plăcuță", price: 450, src: "Alex", supplier: "—" },
+    { id: "BROASCA-MEC", cat: "broasca", name: "Broască mecanică cu clanță și yală", price: 180, src: "estimat – pune prețul tău", supplier: "—" },
+    { id: "ZAVOR", cat: "broasca", name: "Zăvor / închizătoare simplă", price: 50, src: "estimat – pune prețul tău", supplier: "—" },
     { id: "MANER-INOX", cat: "maner", name: "Mâner inox", price: 200, src: "Alex", supplier: "—" },
     { id: "FBN-M10", cat: "ancora", name: "Ancoră Fischer FBN II M10×86", price: 10.68, src: "Hornbach", supplier: "Hornbach" },
     { id: "CHIMIC", cat: "chimic", name: "Ancoră chimică (cartuș) + tije M12", price: 120, src: "estimat", supplier: "—" },
