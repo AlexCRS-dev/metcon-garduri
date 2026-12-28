@@ -14,7 +14,9 @@ for (const f of ["data.js", "geom.js"]) vm.runInContext(fs.readFileSync(new URL(
 const D = ctx.window.MC_DATA, G = ctx.window.MC_GEOM;
 const S = () => JSON.parse(JSON.stringify(D.settings));
 const cat = { hw: id => D.hw.find(h => h.id === id), mat: id => D.mats.find(m => m.id === id), matT: () => 2, shapes: () => [] };
-const el = (t, o = {}) => ({ ...G.defs(t, D.settings.learn), ...o });
+// racla nouă are lumina, înălțimea, tencuiala și soclul goale (DECIZII R-6): testele pornesc de la o raclă completată
+const RACLA = { L: 1700, H: 1040, decor: 6, soclu: 600 };
+const el = (t, o = {}) => ({ ...G.defs(t, D.settings.learn), ...(t === "racla" ? RACLA : {}), ...o });
 const build = e => JSON.parse(JSON.stringify(G.build(e, 0, S(), cat)));
 const trav = b => b.pieces.filter(p => /traversă/.test(p.lab));
 const dims = b => b.panels.map(p => [p.w, p.h, p.by]);

@@ -48,8 +48,8 @@ const ctx = {
 function sampleProject() {
   const L = S().learn, mk = (t, o = {}) => ({ ...G.defs(t, L), ...o, id: uid() });
   return { id: uid(), nr: S().nextOffer, date: today(), clientId: null, clientName: "Familia ...", loc: "", status: "ofertă", title: "Gard + porți model valuri",
-    els: [mk("autoportanta", { label: "Poartă acces auto – autoportantă" }), mk("mica", { label: "Poartă acces pietonal" }), mk("batanta2", { label: "Poartă acces auto – batantă" }),
-      ...[1700, 1707, 1917, 1917, 1962].map((L2, i) => mk("racla", { L: L2, label: `Raclă gard ${i + 1}` }))],
+    els: [mk("autoportanta", { label: "Poartă acces auto – autoportantă", intr: 100, coada: 1275, car: 150, HL: 1550 }), mk("mica", { label: "Poartă acces pietonal" }), mk("batanta2", { label: "Poartă acces auto – batantă" }),
+      ...[1700, 1707, 1917, 1917, 1962].map((L2, i) => mk("racla", { L: L2, H: 1040, decor: 6, soclu: 600, label: `Raclă gard ${i + 1}` }))],
     files: [], montaj: { incl: true, zile: null }, transport: null, priceOverride: null, pricingMode: null,
     offer: { termen: "3–4 săptămâni de la avans", note: "", showEl: false, promo: "" }, prod: { done: {}, consumed: false }, comanda: { trimisa: false, primita: false }, contract: {} };
 }
@@ -67,7 +67,7 @@ function panouTxt(r) {
 }
 let R = null;
 function compute(p) {
-  const s = S(), els = p.els.map((e, i) => G.build(e, i, s, ctx));
+  const s = S(), els = p.els.map((e, i) => G.build(fărăTenc(p) && "decor" in e ? { ...e, decor: 0 } : e, i, s, ctx));
   // coduri piese
   els.forEach((e, i) => e.pieces.forEach((pc, j) => pc.code = `E${i + 1}-${String(j + 1).padStart(2, "0")}`));
   const pieces = els.flatMap(e => e.pieces), byMat = {};
@@ -141,6 +141,11 @@ function frontSVG(r, opt = {}) {
     if (e.soclu) o.push(`<rect x="${x - gap}" y="${H0 - e.soclu}" width="${e.W + 2 * gap}" height="${e.soclu}" fill="${bg.con}" opacity=".75"/>`);
     for (const [rx, ry, rw, rh] of e.rects) o.push(`<rect x="${(x + rx).toFixed(1)}" y="${(H0 - (yb + ry + rh)).toFixed(1)}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}" fill="#2f3438"/>`);
     if (e.diag) o.push(`<line x1="${x + e.diag[0][0]}" y1="${H0 - yb - e.diag[0][1]}" x2="${x + e.diag[1][0]}" y2="${H0 - yb - e.diag[1][1]}" stroke="#2f3438" stroke-width="55"/>`);
+    // cărucioarele autoportantei, cu cote pentru montaj: față de marginea luminii și interaxul dintre ele
+    if (e.carts) { const [c1, c2] = e.carts, cy = H0 - yb, fs = 90, cl = bg.mut;
+      e.carts.forEach((cx, k) => o.push(`<rect x="${x + cx - 90}" y="${cy}" width="180" height="${Math.max(40, yb - 10)}" fill="#8a9196"/><text x="${x + cx}" y="${cy + Math.max(40, yb - 10) / 2 + 30}" font-size="80" text-anchor="middle" fill="#fff" font-family="Barlow, Arial, sans-serif">C${k + 1}</text>`));
+      const dim = (xa, xb, y, t) => o.push(`<line x1="${x + xa}" y1="${y}" x2="${x + xb}" y2="${y}" stroke="${cl}" stroke-width="8"/><line x1="${x + xa}" y1="${y - 30}" x2="${x + xa}" y2="${y + 30}" stroke="${cl}" stroke-width="8"/><line x1="${x + xb}" y1="${y - 30}" x2="${x + xb}" y2="${y + 30}" stroke="${cl}" stroke-width="8"/><text x="${x + (xa + xb) / 2}" y="${y - 20}" font-size="${fs}" text-anchor="middle" fill="${cl}" font-family="Barlow, Arial, sans-serif">${t}</text>`);
+      const yd = cy - e.H - 60; dim(e.clad, c1, yd, nf(c1 - e.clad)); dim(c1, c2, yd, "C " + nf(c2 - c1)); }
     e.panels.filter(q => !q.copy).forEach(q => { let d = path(q.out, x + q.bx, yb + q.by, H0); for (const s of q.sl) d += path(s, x + q.bx, yb + q.by, H0); o.push(`<path d="${d}" fill="#383e42" fill-rule="evenodd"/>`); });
     if (!opt.print) o.push(`<text x="${x + e.W / 2}" y="${H0 + 150}" font-size="130" text-anchor="middle" fill="${bg.mut}" font-family="Barlow, Arial, sans-serif">${i + 1}. ${esc(e.name)}${e.q > 1 ? " ×" + e.q : ""}</text>`);
     x += e.W + gap; postRect();
@@ -194,18 +199,24 @@ function kpis() { const m2 = R.totalArea ? R.price / R.totalArea : 0, nb = R.tub
   .map(([c, v, l]) => `<div class="kpi ${c}"><b>${esc(v)}</b><span>${l}</span></div>`).join(""); }
 
 /* ---------- câmpuri ---------- */
-function field(i, e, f) {
+const TENC = ["tencuială mai târziu", "stâlpi deja tencuiți", "fără tencuială"];
+const fărăTenc = p => p && (p.tencuiala === TENC[1] || p.tencuiala === TENC[2]);
+function field(i, e, f, b) {
   let [k, lab, kind, , opts] = f, id = `e${i}_${k}`, v = e[k];
   // o opțiune debifată (traversă, bătută, panou jos, model, montaj stâlp) își ascunde câmpurile
   if (!G.fieldOn(e, k)) return "";
+  // tencuiala se alege pe proiect: cu stâlpii deja tencuiți (sau fără) nu se mai scade nimic (R-5)
+  if (k === "decor" && fărăTenc(curP())) return "";
+  const rosu = b && (b.missing || []).includes(k) ? ' style="border-color:#c0392b;background:#fdecea"' : "";
   if ((k === "trav" || k === "cuBat" || k === "pjos") && v == null) v = G.selVal(e, k);
   if (k === "vs" && T[e.t].f.some(x => x[0] === "trav") && !G.hasTrav(e)) lab = "Valuri pe panou";
   if (k === "dxf") { const fl = [...(curP().files || []).filter(x => x.kind === "dxf"), ...(ST.models || []).filter(m => m.dxfId).map(m => ({ id: m.dxfId, name: "Galerie: " + m.name }))]; return `<div class="f"><label for="${id}">${lab}</label><select id="${id}" data-e="${i}" data-k="${k}"><option value="">— alege —</option>${fl.map(x => `<option value="${x.id}" ${x.id === v ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>${fl.length ? "" : `<small class="note">Încarcă DXF-ul în tabul Fișiere</small>`}</div>`; }
-  if (kind === "tube") return `<div class="f"><label for="${id}">${lab}</label><select id="${id}" data-e="${i}" data-k="${k}">${Object.keys(C().tubes).map(t => `<option ${t === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>`;
+  if (kind === "tube") return `<div class="f"><label for="${id}">${lab}</label><select id="${id}" data-e="${i}" data-k="${k}">${f[3] === null ? `<option value="" ${v ? "" : "selected"}>— ca rama (${esc(e.prof)}) —</option>` : ""}${Object.keys(C().tubes).map(t => `<option ${t === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>`;
   if (kind === "mat") return `<div class="f"><label for="${id}">${lab}</label><select id="${id}" data-e="${i}" data-k="${k}">${C().mats.map(m => `<option value="${m.id}" ${m.id === v ? "selected" : ""}>${m.t} mm ${esc(m.grade)}</option>`).join("")}</select></div>`;
   if (kind === "sel") return `<div class="f"><label for="${id}">${lab}</label><select id="${id}" data-e="${i}" data-k="${k}">${opts.map(o => `<option ${o === v ? "selected" : ""}>${o}</option>`).join("")}</select></div>`;
   if (kind.startsWith("hw:")) { const cat = kind.slice(3); return `<div class="f"><label for="${id}">${lab}</label><select id="${id}" data-e="${i}" data-k="${k}"><option value="-">— fără —</option>${C().hw.filter(h => h.cat === cat).map(h => `<option value="${esc(h.id)}" ${h.id === v ? "selected" : ""}>${esc(h.name)} · ${nf(h.price, 2)} lei</option>`).join("")}</select></div>`; }
-  return `<div class="f"><label for="${id}">${lab}${kind === "mm" ? " (mm)" : ""}</label><input type="number" inputmode="decimal" step="any" id="${id}" data-e="${i}" data-k="${k}" value="${esc(v ?? "")}"></div>`;
+  const dl = Array.isArray(opts) && kind === "mm" ? `<datalist id="${id}_l">${opts.map(o => `<option value="${o}">`).join("")}</datalist>` : "";
+  return `<div class="f"><label for="${id}">${lab}${kind === "mm" ? " (mm)" : ""}</label><input type="number" inputmode="decimal" step="any" id="${id}" data-e="${i}" data-k="${k}" value="${esc(v ?? "")}"${dl ? ` list="${id}_l"` : ""}${rosu}>${dl}</div>`;
 }
 function resLine(b) { if (b.blocked) return `<span><b>Necalculat</b> – completează câmpurile de mai jos</span>`; return `<span>Gabarit: <b>${nf(b.W)} × ${nf(b.H)} mm</b></span><span>Piese țeavă: <b>${b.pieces.length}</b></span><span>Panouri: <b>${b.panels.length}</b> ${[...new Set(b.panels.map(q => q.w + "×" + q.h))].join(", ")}</span>${(b.diags || []).length ? `<span>Diagonale: ${b.diags.map(d => `<b>${d.nm} ${nf(d.d)}</b>`).join(", ")} mm (±2)</span>` : ""}${b.kg ? `<span>Greutate: <b>${nf(b.kg)} kg</b></span>` : ""}<span>Suprafață: <b>${nf(b.area, 2)} m²</b></span><span>Preț în ofertă: <b>${lei(b.price)}</b></span>`; }
 function vConfig() {
@@ -214,9 +225,10 @@ function vConfig() {
   ${p.els.map((e, i) => { const b = R.els[i]; return `<div class="card" id="el${i}"><header><h3><span class="tag">${i + 1}</span> ${esc(T[e.t].name)}</h3><div class="bar" style="margin:0"><button class="sm" data-up="${i}" aria-label="Mută în sus">↑</button><button class="sm" data-dup="${i}">Duplică</button><button class="sm del" data-del="${i}">Șterge</button></div></header>
    <div class="f" style="margin-bottom:10px"><label for="lab${i}">Denumire în ofertă</label><input id="lab${i}" data-e="${i}" data-k="label" value="${esc(e.label || "")}" placeholder="${esc(T[e.t].name)}"></div>
    ${(ST.models || []).length ? `<div class="f" style="margin-bottom:10px"><label for="lib${i}">Model din galerie</label><div style="display:flex;gap:6px"><button class="sm" data-pick="${i}">Galerie…</button><select id="lib${i}" data-lib="${i}" style="flex:1"><option value="">— fără —</option>${ST.models.map(m => `<option value="${m.id}" ${e.lib === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></div></div>` : ""}
-   <div class="grid">${T[e.t].f.map(f => field(i, e, f)).join("")}</div>
+   <div class="grid">${T[e.t].f.map(f => field(i, e, f, b)).join("")}</div>
    <div class="res" id="res${i}">${resLine(b)}</div><div id="warn${i}">${b.warn.map(w => `<div class="warn">${esc(w)}</div>`).join("")}</div></div>`; }).join("") || `<div class="card empty">Proiectul nu are încă elemente. Alege mai sus ce vrei să calculezi.</div>`}
   <div class="card"><h3>Montaj, transport și preț</h3><div class="grid">
+   <div class="f"><label for="tenc">Tencuiala decorativă pe stâlpi</label><select id="tenc" data-p="tencuiala">${TENC.map(o => `<option ${(p.tencuiala || TENC[0]) === o ? "selected" : ""}>${o}</option>`).join("")}</select></div>
    <div class="f chk"><input type="checkbox" id="mInc" data-p="montaj.incl" ${p.montaj.incl ? "checked" : ""}><label for="mInc">Montaj inclus</label></div>
    <div class="f"><label for="mZ">Zile montaj (${S().montaj.oameni} oameni)</label><input type="number" step="0.5" id="mZ" data-p="montaj.zile" value="${p.montaj.zile ?? ""}" placeholder="auto: ${R.montZile}"></div>
    <div class="f"><label for="tr">Transport (lei)</label><input type="number" id="tr" data-p="transport" value="${p.transport ?? ""}" placeholder="${S().cost.transport}"></div>
@@ -595,6 +607,7 @@ document.addEventListener("change", e => {
   if (t.dataset.e != null && t.tagName === "SELECT") { compute(curP()); render(); }
   if (t.dataset.lib != null) { const e2 = curP().els[+t.dataset.lib], m = ST.models.find(x => x.id === t.value); e2.lib = t.value || null;
     applyModel(e2, m); save(); compute(curP()); render(); return; }
+  if (t.dataset.p === "tencuiala") render();
   if (t.dataset.p === "status") { const p = curP(); if (["montat", "încasat"].includes(t.value) && !p.prod.learned) { learn(p); p.prod.learned = true; } save(); }
   if (t.dataset.p === "clientName") { const p = curP(), v = t.value.trim(); if (v && !ST.clients.some(c => c.name === v)) { const c = { id: uid(), name: v }; ST.clients.push(c); p.clientId = c.id; save(); toast("Client nou adăugat: " + v); } }
   if (t.dataset.s || t.dataset.c) { if (curP()) try { compute(curP()); } catch (err) { console.error(err); } }
@@ -728,6 +741,8 @@ async function restore(file) { try { const j = JSON.parse(await file.text()); if
   if (!ST) ST = freshState();
   else deepMerge(ST, freshState());
   if (!ST.models) ST.models = [];
+  // feroneria nouă din aplicație ajunge și în catalogul salvat (fără să schimbe prețurile existente)
+  for (const h of D.hw) if (!ST.catalog.hw.some(x => x.id === h.id)) ST.catalog.hw.push(clone(h));
   await mergeLibrary();
   await loadFiles(curP());
   save(); route();

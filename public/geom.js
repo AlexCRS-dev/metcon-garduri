@@ -21,7 +21,7 @@ window.MC_GEOM = (() => {
     if (k === "v" || k === "vs" || k === "A") return e.model === "valuri";
     if (k === "vj") return e.model === "valuri" && hasTrav(e) && pJos(e) === "decupat";
     if (k === "ax" || k === "pjos") return hasTrav(e);
-    if (k === "bat" || k === "jbat" || k === "profB") return onBat(e);
+    if (k === "bat" || k === "jbat" || k === "profB" || k === "lB") return onBat(e);
     if (k === "jinch") return !onBat(e);
     if (k === "ingr") return e.montaj === "îngropat";
     if (k === "placa" || k === "placaMat") return e.montaj !== "îngropat";
@@ -30,7 +30,11 @@ window.MC_GEOM = (() => {
   // valoarea afișată în selector pentru câmpurile noi, la proiectele vechi
   const selVal = (e, k) => (k === "trav" ? (hasTrav(e) ? "da" : "nu") : k === "cuBat" ? (onBat(e) ? "da" : "nu") : k === "pjos" ? pJos(e) : e[k]);
   // câmpuri fără de care elementul nu se poate calcula (gol, 0 sau negativ = oprit, nu cote greșite)
-  const REQ = { autoportanta: ["L", "HL"], batanta2: ["L", "H"], batanta1: ["L", "H"], mica: ["L", "H"], racla: ["L", "H"], stalpi: ["Ltot", "H"] };
+  const REQ = { autoportanta: ["L", "HL", "intr", "car"], batanta2: ["L", "H"], batanta1: ["L", "H"], mica: ["L", "H"], racla: ["L", "H"], stalpi: ["Ltot", "H"] };
+  const NE = { racla: ["decor", "soclu"] };
+  const gol = v => v === null || v === undefined || v === "" || !Number.isFinite(+v) || +v < 0;
+  // bătuta: profil implicit ca rama; în lățime se scade latura din planul porții (DECIZII PM-2)
+  const batP = e => e.profB || e.prof, batW = e => td(batP(e)).a;
   const travOk = (T, H, ax) => { const r = travRange(T, H); return Number.isFinite(ax) && ax >= r.min && ax <= r.max; };
 
   /* ---------- definiția tipurilor de elemente ---------- */
@@ -46,31 +50,33 @@ window.MC_GEOM = (() => {
   ];
   const TYPES = {
     autoportanta: { name: "Poartă autoportantă", short: "PA", f: [
-      ["L", "Lumina între stâlpi", "mm", 3125], ["intr", "Intrare în opritor", "mm", 50], ["coada", "Coadă (contragreutate)", "mm", 1325],
-      ["HL", "Înălțime lumină (de la fundație)", "mm", 1580], ["car", "Înălțime cărucior", "mm", 150], ["prof", "Profil ramă", "tube", "60x60x3"],
+      ["L", "Lumina între stâlpi", "mm", 3125], ["intr", "Intrare în opritor (după opritor: ~5 tablă / cornier, până la 100 îngropat)", "mm", null], ["coada", "Coadă (gol = 1/3 din lumină)", "mm", null],
+      ["HL", "Înălțime lumină (de la fundație)", "mm", 1580], ["car", "Înălțime cărucior (după sistemul real)", "mm", null], ["prof", "Profil ramă (cel puțin cât șina)", "tube", "60x60x3"],
       ["np", "Număr panouri tablă", "n", 3], ["v", "Valuri pe panou", "n", 4], ["A", "Amplitudine val", "mm", 55],
-      ["kit", "Kit role", "hw:kit", "25-240/XS/KIT"], ["sina", "Șină", "hw:sina", "25-230/XS"], ["opritor", "Opritor", "hw:opritor", "25-286"],
+      ["kit", "Sistem autoportare (kit)", "hw:kit", "25-240/XS/KIT"], ["sina", "Șină C", "hw:sina", "25-230/XS"],
+      ["c1", "Cărucior 1: de la marginea luminii (axul stâlpului)", "mm", 100], ["cC", "Interax cărucioare C (gol = automat, ideal lumina / 3)", "mm", null], ["cD", "Distanța minimă cărucior – capăt șină (D)", "mm", 150],
+      ["opritor", "Opritor", "hw:opritor", "25-286"],
       ["ghidaj", "Ghidaj superior", "hw:ghidaj", "GHIDAJ-SUS"], ["automat", "Automatizare (o pune clientul)", "sel", "motor culisant", ["fără", "motor culisant"]]] },
     batanta2: { name: "Poartă batantă 2 canate", short: "BAT", f: [
-      ["L", "Lumina între stâlpi", "mm", 3600], ["decor", "Scădere decorativă stâlpi", "mm", 7], ["jb", "Joc stâlp–țeavă la balama (pe parte)", "mm", 65],
-      ["jm", "Joc între canate", "mm", 10], ["H", "Înălțime țeavă", "mm", 1650], ["garda", "Gardă la sol", "mm", 50], ["trav", "Traversă despărțitoare", "sel", "da", ["da", "nu"]], ["ax", "Axa traversei de jos", "mm", 490], ["pjos", "Panou de jos (sub traversă)", "sel", "decupat", ["decupat", "plin", "fără tablă"]], 
+      ["L", "Lumina între stâlpi", "mm", 3600], ["decor", "Scădere tencuială decorativă", "mm", 7, [2, 5, 6, 7]], ["jb", "Joc stâlp–țeavă la balama (pe parte)", "mm", 65],
+      ["jm", "Joc între canate", "mm", 10, [10, 15]], ["H", "Înălțime țeavă", "mm", 1650], ["garda", "Gardă la sol", "mm", 50], ["trav", "Traversă despărțitoare", "sel", "da", ["da", "nu"]], ["ax", "Axa traversei de jos", "mm", 490], ["pjos", "Panou de jos (sub traversă)", "sel", "decupat", ["decupat", "plin", "fără tablă"]], 
       ["prof", "Profil ramă", "tube", "60x40x3"], ["vs", "Valuri sus", "n", 4], ["vj", "Valuri jos", "n", 1], ["A", "Amplitudine val", "mm", 55],
       ["balama", "Balama (sus)", "hw:balama", "25-315"], ["pivot", "Pivot (jos)", "hw:pivot", "25-330"], ["opr", "Opritor central + zăvor", "hw:opritorCentral", "OPR-CENTRAL"],
       ["automat", "Automatizare (o pune clientul)", "sel", "brațe", ["fără", "brațe", "subteran"]]] },
     batanta1: { name: "Poartă batantă 1 canat", short: "BAT1", f: [
-      ["L", "Lumina între stâlpi", "mm", 1500], ["decor", "Scădere decorativă", "mm", 6], ["jb", "Joc la balama", "mm", 65], ["cuBat", "Bătută", "sel", "nu", ["da", "nu"]], ["jinch", "Joc la închidere (fără bătută)", "mm", 15],
-      ["bat", "Lățime bătută", "mm", 60], ["jbat", "Joc poartă–bătută", "mm", 8], ["profB", "Profil bătută", "tube", "60x40x3"],
+      ["L", "Lumina între stâlpi", "mm", 1500], ["decor", "Scădere tencuială decorativă", "mm", 6, [2, 5, 6, 7]], ["jb", "Joc la balama", "mm", 65], ["cuBat", "Bătută", "sel", "nu", ["da", "nu"]], ["jinch", "Joc la închidere (fără bătută)", "mm", 15, [10, 15]],
+      ["profB", "Profil bătută (gol = ca rama)", "tube", null], ["jbat", "Joc poartă–bătută", "mm", 8], ["lB", "Lungime bătută (gol = înălțimea porții)", "mm", null],
       ["H", "Înălțime țeavă", "mm", 1650], ["garda", "Gardă la sol", "mm", 50], ["trav", "Traversă despărțitoare", "sel", "da", ["da", "nu"]], ["ax", "Axa traversei de jos", "mm", 490], ["pjos", "Panou de jos (sub traversă)", "sel", "decupat", ["decupat", "plin", "fără tablă"]],  ["prof", "Profil ramă", "tube", "60x40x3"],
       ["vs", "Valuri sus", "n", 4], ["vj", "Valuri jos", "n", 1], ["A", "Amplitudine val", "mm", 45],
       ["balama", "Balama (sus)", "hw:balama", "25-315"], ["pivot", "Pivot (jos)", "hw:pivot", "25-330"], ["automat", "Automatizare (o pune clientul)", "sel", "fără", ["fără", "brațe", "subteran"]]] },
     mica: { name: "Poartă mică", short: "PM", f: [
-      ["L", "Lumina între stâlpi (inclusiv bătuta, dacă are)", "mm", 859], ["decor", "Scădere decorativă", "mm", 5], ["jb", "Joc la balama", "mm", 65], ["cuBat", "Bătută", "sel", "da", ["da", "nu"]], ["bat", "Lățime bătută", "mm", 60],
-      ["jbat", "Joc poartă–bătută", "mm", 8], ["jinch", "Joc la închidere (fără bătută)", "mm", 15], ["H", "Înălțime țeavă", "mm", 1650], ["garda", "Gardă la sol", "mm", 50], ["trav", "Traversă despărțitoare", "sel", "da", ["da", "nu"]], ["ax", "Axa traversei de jos", "mm", 490], ["pjos", "Panou de jos (sub traversă)", "sel", "decupat", ["decupat", "plin", "fără tablă"]], 
-      ["prof", "Profil ramă", "tube", "60x40x2"], ["profB", "Profil bătută", "tube", "60x40x3"], ["vs", "Valuri sus", "n", 4], ["vj", "Valuri jos", "n", 1], ["A", "Amplitudine val", "mm", 25],
+      ["L", "Lumina între stâlpi (inclusiv bătuta, dacă are)", "mm", 859], ["decor", "Scădere tencuială decorativă", "mm", 5, [2, 5, 6, 7]], ["jb", "Joc la balama", "mm", 65], ["cuBat", "Bătută", "sel", "da", ["da", "nu"]],
+      ["profB", "Profil bătută (gol = ca rama)", "tube", null], ["jbat", "Joc poartă–bătută", "mm", 8], ["lB", "Lungime bătută (gol = înălțimea porții)", "mm", null], ["jinch", "Joc la închidere (fără bătută)", "mm", 15, [10, 15]], ["H", "Înălțime țeavă", "mm", 1650], ["garda", "Gardă la sol", "mm", 50], ["trav", "Traversă despărțitoare", "sel", "da", ["da", "nu"]], ["ax", "Axa traversei de jos", "mm", 490], ["pjos", "Panou de jos (sub traversă)", "sel", "decupat", ["decupat", "plin", "fără tablă"]], 
+      ["prof", "Profil ramă", "tube", "60x40x2"], ["vs", "Valuri sus", "n", 4], ["vj", "Valuri jos", "n", 1], ["A", "Amplitudine val", "mm", 25],
       ["balama", "Balama (sus)", "hw:balama", "25-315"], ["pivot", "Pivot (jos)", "hw:pivot", "25-330"], ["broasca", "Broască", "hw:broasca", "CISA-EM"], ["maner", "Mâner", "hw:maner", "MANER-INOX"]] },
     racla: { name: "Raclă gard (stâlpi beton)", short: "R", f: [
-      ["L", "Lumina între stâlpi", "mm", 1700], ["decor", "Scădere decorativă", "mm", 6], ["pr", "Prindere pe parte", "mm", 35], ["H", "Înălțime raclă", "mm", 1040],
-      ["soclu", "Înălțime soclu (pentru desen)", "mm", 600], ["prof", "Profil ramă", "tube", "50x30x2"], ["v", "Valuri", "n", 3], ["A", "Amplitudine val", "mm", 45],
+      ["L", "Lumina între stâlpi", "mm", null], ["decor", "Scădere tencuială decorativă", "mm", null, [0, 2, 5, 6, 7]], ["pr", "Prindere pe parte", "mm", 35], ["H", "Înălțime raclă", "mm", null],
+      ["soclu", "Înălțime soclu", "mm", null], ["prof", "Profil ramă", "tube", "50x30x2"], ["v", "Valuri", "n", 3], ["A", "Amplitudine val", "mm", 45],
       ["np", "Prinderi pe raclă", "n", 4], ["q", "Bucăți identice", "n", 1]] },
     stalpi: { name: "Gard pe stâlpi metalici", short: "GS", f: [
       ["Ltot", "Lungime gard (ax primul – ax ultimul stâlp)", "mm", 10000], ["imax", "Interax maxim", "mm", 2000], ["H", "Înălțime panou", "mm", 1000],
@@ -93,11 +99,12 @@ window.MC_GEOM = (() => {
     // diagonala de verificare la asamblare: exterior, colț la colț (regula: diferență maximă 2 mm)
     const DG = (nm, w, h, q = 1) => out.diags.push({ nm, w: Math.round(w), h: Math.round(h), d: Math.round(Math.hypot(w, h)), q });
     const short = TYPES[e.t].short;
+    const batuta = H => { const d = td(batP(e)), lB = +e.lB > 0 ? +e.lB : H; pc(batP(e), lB, `${short} bătută`, "90/90"); for (let i = 0; i < 2; i++) out.plates.push(plate("Capac bătută", d.a, d.b, "2-DC01", [])); };
     const gateCommon = (T, H, ax) => ({ low: ax - T / 2 - T, up: H - T - (ax + T / 2) });
     const travWarn = (T, H) => { const r = travRange(T, H); out.blocked = true; out.warn.push(r.max >= r.min
       ? `Axa traversei lipsește sau e în afara porții: trebuie între ${r.min} și ${r.max} mm de jos. Corectează axa sau alege „Traversă despărțitoare: nu” pentru un singur panou. Elementul nu intră în calcul până atunci.`
       : `Poarta e prea joasă pentru traversă (fiecare panou trebuie să aibă cel puțin ${PMIN} mm). Alege „Traversă despărțitoare: nu”. Elementul nu intră în calcul până atunci.`); };
-    const lipsa = (REQ[e.t] || []).filter(k => !(Number.isFinite(+e[k]) && +e[k] > 0) || e[k] === null || e[k] === "");
+    const lipsa = [...(REQ[e.t] || []).filter(k => !(Number.isFinite(+e[k]) && +e[k] > 0) || e[k] === null || e[k] === ""), ...(NE[e.t] || []).filter(k => gol(e[k]))];
     if (lipsa.length) {
       const et = lipsa.map(k => TYPES[e.t].f.find(x => x[0] === k)[1]);
       out.blocked = true; out.area = 0; out.missing = lipsa;
@@ -108,7 +115,7 @@ window.MC_GEOM = (() => {
     if (e.t === "batanta2" || e.t === "batanta1") {
       const T = td(e.prof).a, two = e.t === "batanta2", lum = e.L - e.decor;
       const bt1 = !two && onBat(e);
-      const W = two ? Math.floor((lum - 2 * e.jb - e.jm) / 2) : Math.floor(bt1 ? lum - e.jb - e.bat - e.jbat : lum - e.jb - e.jinch), H = +e.H, ax = +e.ax, { low, up } = gateCommon(T, H, ax);
+      const W = two ? Math.floor((lum - 2 * e.jb - e.jm) / 2) : Math.floor(bt1 ? lum - e.jb - batW(e) - e.jbat : lum - e.jb - e.jinch), H = +e.H, ax = +e.ax, { low, up } = gateCommon(T, H, ax);
       const n = two ? 2 : 1, tr = hasTrav(e), bad = tr && !travOk(T, H, ax), pj = pJos(e), bt = !two && onBat(e);
       if (bad) travWarn(T, H); else DG(two ? "canat" : "canat", W, H, n);
       for (let k = 0; k < n; k++) {
@@ -122,22 +129,22 @@ window.MC_GEOM = (() => {
           if (pj !== "fără tablă") P(`${s} jos`, ox + T + g, T + g, W - 2 * T - 2 * g, low - 2 * g, pj === "plin" ? { nw: 0, model: "plin" } : { nw: +e.vj, A: Math.min(40, +e.A), lam: 1800, ph: 0 });
         } else P(`${s} panou`, ox + T + g, T + g, W - 2 * T - 2 * g, H - 2 * T - 2 * g, { nw: +e.vs, A: +e.A, lam: 1800, ph: .55 });
       }
-      if (bt) { R(W + +e.jbat, 0, +e.bat, H); if (!bad) { pc(e.profB, H, `${short} bătută`, "90/90"); anc("batuta", 1); } }
-      out.W = n * W + (two ? +e.jm : 0) + (bt ? +e.jbat + +e.bat : 0); out.H = H; out.yb = +e.garda;
+      if (bt) { R(W + +e.jbat, 0, batW(e), H); if (!bad) { batuta(H); anc("batuta", 1); } }
+      out.W = n * W + (two ? +e.jm : 0) + (bt ? +e.jbat + batW(e) : 0); out.H = H; out.yb = +e.garda;
       if (!bad) { hw(e.balama, n); hw(e.pivot, n); if (two) hw(e.opr, 1); anc("balama", n); anc("pivot", n); }
       out.area = bad ? 0 : (out.W * H) / 1e6;
-      out.specs = [`${two ? "2 canate" : "1 canat"} × ${W} × ${H} mm${bt ? ` + bătută ${e.bat} mm` : ""}`, `ramă țeavă ${e.prof.replace(/x/g, "×")} mm`, tr ? `traversă la ${e.ax} mm (prindere automatizare)` : "fără traversă – un singur panou de tablă pe canat", `gardă la sol ${e.garda} mm`];
+      out.specs = [`${two ? "2 canate" : "1 canat"} × ${W} × ${H} mm${bt ? ` + bătută ${batP(e).replace(/x/g, "×")}` : ""}`, `ramă țeavă ${e.prof.replace(/x/g, "×")} mm`, tr ? `traversă la ${e.ax} mm (prindere automatizare)` : "fără traversă – un singur panou de tablă pe canat", `gardă la sol ${e.garda} mm`];
       if (e.automat && e.automat !== "fără") out.specs.push(`pregătită pentru automatizare (${e.automat})`);
       if (!tr && e.automat === "brațe") out.warn.push("Poartă fără traversă cu automatizare pe brațe: verifică unde se prind brațele pe canat.");
       out.dimTxt = `aprox. ${Math.round(e.L / 10) * 10} × ${H} mm`;
     }
     if (e.t === "mica") {
-      const bt = onBat(e), T = td(e.prof).a, W = bt ? e.L - e.decor - e.jb - e.bat - e.jbat : e.L - e.decor - e.jb - e.jinch, H = +e.H, ax = +e.ax, { low, up } = gateCommon(T, H, ax);
+      const bt = onBat(e), T = td(e.prof).a, W = bt ? e.L - e.decor - e.jb - batW(e) - e.jbat : e.L - e.decor - e.jb - e.jinch, H = +e.H, ax = +e.ax, { low, up } = gateCommon(T, H, ax);
       const tr = hasTrav(e), bad = tr && !travOk(T, H, ax), pj = pJos(e);
       if (bad) travWarn(T, H); else DG("canat", W, H);
-      R(0, 0, T, H); R(W - T, 0, T, H); R(0, 0, W, T); R(0, H - T, W, T); if (bt) R(W + +e.jbat, 0, +e.bat, H);
+      R(0, 0, T, H); R(W - T, 0, T, H); R(0, 0, W, T); R(0, H - T, W, T); if (bt) R(W + +e.jbat, 0, batW(e), H);
       if (!bad) {
-        pc(e.prof, H, "PM montant", "45/45", 2); pc(e.prof, W, "PM ramă oriz.", "45/45", 2); if (bt) pc(e.profB, H, "PM bătută", "90/90");
+        pc(e.prof, H, "PM montant", "45/45", 2); pc(e.prof, W, "PM ramă oriz.", "45/45", 2); if (bt) batuta(H);
         if (tr) {
           pc(e.prof, W - 2 * T, "PM traversă", "90/90"); R(T, ax - T / 2, W - 2 * T, T);
           P("PM sus", T + g, ax + T / 2 + g, W - 2 * T - 2 * g, up - 2 * g, { nw: +e.vs, A: +e.A, lam: 700, ph: .55, wm: S.wave.wmaxSmall });
@@ -145,36 +152,51 @@ window.MC_GEOM = (() => {
         } else P("PM panou", T + g, T + g, W - 2 * T - 2 * g, H - 2 * T - 2 * g, { nw: +e.vs, A: +e.A, lam: 700, ph: .55, wm: S.wave.wmaxSmall });
         hw(e.balama, 1); hw(e.pivot, 1); hw(e.broasca, 1); hw(e.maner, 1); anc("balama", 1); anc("pivot", 1); if (bt) anc("batuta", 1);
       }
-      out.W = W + (bt ? +e.jbat + +e.bat : +e.jinch); out.H = H; out.yb = +e.garda;
+      out.W = W + (bt ? +e.jbat + batW(e) : +e.jinch); out.H = H; out.yb = +e.garda;
       out.area = bad ? 0 : (out.W * H) / 1e6;
-      out.specs = [`canat ${W} × ${H} mm${bt ? ` + bătută ${e.bat} mm` : ""}`, `ramă țeavă ${e.prof.replace(/x/g, "×")} mm`, tr ? `traversă la ${e.ax} mm` : "fără traversă – un singur panou de tablă"];
+      out.specs = [`canat ${W} × ${H} mm${bt ? ` + bătută ${batP(e).replace(/x/g, "×")}` : ""}`, `ramă țeavă ${e.prof.replace(/x/g, "×")} mm`, tr ? `traversă la ${e.ax} mm` : "fără traversă – un singur panou de tablă"];
       if (e.broasca && e.broasca !== "-") out.specs.push("încuietoare electromagnetică");
       if (e.maner && e.maner !== "-") out.specs.push("mâner inox");
       out.dimTxt = `aprox. ${Math.round(e.L / 10) * 10} × ${H} mm`;
       if (W < 500) out.warn.push("Canatul iese sub 500 mm – verifică lumina.");
     }
     if (e.t === "autoportanta") {
-      const T = td(e.prof).a, C = +e.L + +e.intr, Lt = C + +e.coada, HF = e.HL - e.car, n = Math.max(1, +e.np), pw = (C - (n + 1) * T) / n;
+      const td0 = td(e.prof), T = td0.a, L = +e.L, C = L + +e.intr, r5 = v => Math.round(v / 5) * 5;
+      const coada = +e.coada > 0 ? Math.round(+e.coada) : r5(L / 3), Lt = C + coada, HF = e.HL - e.car, n = Math.max(1, Math.round(+e.np) || 1), pw = (C - (n + 1) * T) / n;
+      if (HF < 2 * T + PMIN) { out.blocked = true; out.area = 0; out.warn.push(`Înălțimea ramei iese ${HF} mm (lumina pe verticală − căruciorul): prea mică. Verifică înălțimea luminii și a căruciorului. Elementul nu intră în calcul până atunci.`); return out; }
+      if (pw < 2 * g + 100) { out.blocked = true; out.area = 0; out.warn.push(`Prea multe panouri: fiecare ar avea ${Math.floor(pw)} mm. Scade numărul de panouri. Elementul nu intră în calcul până atunci.`); return out; }
+      if (+e.np !== n) out.warn.push(`Număr panouri: se folosește ${n} (număr întreg).`);
       pc(e.prof, Lt, "PA talpă jos", "90/diag."); pc(e.prof, C, "PA ramă sus", "45/45"); pc(e.prof, HF - T, "PA montant față", "45/90"); pc(e.prof, HF - T, "PA montant spate", "45/90");
-      pc(e.prof, HF - 2 * T, "PA montant interm.", "90/90", n - 1); pc(e.prof, Math.hypot(+e.coada, HF - T), "PA diagonală coadă", "unghi");
+      pc(e.prof, HF - 2 * T, "PA montant interm.", "90/90", n - 1); pc(e.prof, Math.hypot(coada, HF - T), "PA diagonală coadă", "unghi");
       R(0, 0, Lt, T); R(0, HF - T, C, T); for (let k = 0; k <= n; k++) R(k * (pw + T), T, T, HF - 2 * T);
       out.diag = [[C, HF], [Lt, T]];
-      DG("ramă (lumină + intrare)", C, HF); DG("ochi între montanți", pw, HF - 2 * T, n); DG("coadă", +e.coada, HF); DG("talpă în echer", Lt, HF);
+      DG("ramă (lumină + intrare)", C, HF); DG("ochi între montanți", pw, HF - 2 * T, n); DG("coadă", coada, HF); DG("talpă în echer", Lt, HF);
       for (let k = 0; k < n; k++) P(`PA panou ${k + 1}`, T + k * (pw + T) + g, T + g, pw - 2 * g, HF - 2 * T - 2 * g, { nw: +e.v, A: +e.A, lam: 1600, ph: .55 });
-      out.W = Lt; out.H = HF; out.yb = +e.car; out.clad = C;
-      const kit = ctx.hw(e.kit), sina = ctx.hw(e.sina);
-      hw(e.kit, 1); hw(e.sina, Math.max(1, Math.ceil(Lt / ((sina && sina.L) || 5800)))); hw(e.opritor, 1); hw(e.ghidaj, 1); anc("carucior", 2); anc("opritor", 1);
-      const kg = kgmK(e.prof) * out.pieces.reduce((s, p) => s + p.len, 0) / 1000 + out.panels.reduce((s, p) => s + p.w * p.h, 0) / 1e6 * ctx.matT(e.mat) * 7.85 + 5.2 * Lt / 1000;
+      out.W = Lt; out.H = HF; out.yb = +e.car; out.clad = C; out.coada = coada;
+      const kit = ctx.hw(e.kit), sina = ctx.hw(e.sina), sinaL = (sina && sina.L) || 5800, nS = Math.max(1, Math.ceil(Lt / sinaL));
+      // cărucioare (DECIZII): 1 în axul stâlpului, 2 la interaxul C spre coadă; C implicit lumina/3, cât permite coada
+      const c1 = Math.max(0, +e.c1 || 0), D0 = +e.cD > 0 ? +e.cD : 150, x1 = C + c1, cMax = Lt - D0 - x1;
+      const cC = +e.cC > 0 ? Math.round(+e.cC) : Math.max(0, Math.min(r5(L / 3), Math.floor(cMax / 5) * 5)), x2 = x1 + cC;
+      out.carts = [x1, x2];
+      if (cC <= 0 || x2 > Lt - D0) out.warn.push(`Coada e prea scurtă pentru interaxul cărucioarelor: căruciorul 2 ajunge la ${Math.round(Lt - x2)} mm de capătul șinei (minimum D = ${D0} mm). Mărește coada sau scade interaxul.`);
+      else { const rp = L / cC; if (rp > 4) out.warn.push(`Lumina / interaxul cărucioarelor = ${rp.toFixed(2).replace(".", ",")} (peste 4): poarta nu e stabilă. Mărește coada ca să crească interaxul.`); else if (rp > 3) out.warn.push(`Lumina / interaxul cărucioarelor = ${rp.toFixed(2).replace(".", ",")} (peste 3): poarta poate oscila; ideal ~3.`); }
+      if (sina && sina.h && td0.b < sina.h) out.warn.push(`Profilul ramei (${e.prof.replace(/x/g, "×")}) e mai îngust decât șina C (${sina.h} mm): rama trebuie să fie cel puțin cât șina.`);
+      // feronerie completă (AP-5): ce nu e în kit se adaugă separat
+      const inKit = k => !!(kit && kit.inc && kit.inc.includes(k));
+      hw(e.kit, 1); hw(e.sina, nS); if (nS > 1) hw("PRELUNGIRE-SINA", nS - 1); hw("CAPAC-SINA", 2);
+      if (!inKit("rolaCapat")) hw("ROLA-CAPAT", 1); if (!inKit("primitor")) hw("PRIMITOR", 1); if (!inKit("ghidaj")) hw(e.ghidaj, 1); if (!inKit("opritor")) hw(e.opritor, 1);
+      if (e.automat && e.automat !== "fără") hw("CREMALIERA-CLIENT", Math.ceil(Lt / 1000));
+      anc("carucior", 2); anc("opritor", 1);
+      const kg = kgmK(e.prof) * out.pieces.reduce((s2, p) => s2 + p.len, 0) / 1000 + out.panels.reduce((s2, p) => s2 + p.w * p.h, 0) / 1e6 * ctx.matT(e.mat) * 7.85 + 5.2 * Lt / 1000;
       out.kg = kg;
       if (kit && kit.kg && kg > kit.kg * .8) out.warn.push(`Greutate estimată ${Math.round(kg)} kg – peste 80% din kitul de ${kit.kg} kg.`);
       if (kit && kit.maxL && Lt > kit.maxL) out.warn.push(`Poarta are ${Lt} mm, kitul e dat pentru maxim ${kit.maxL} mm.`);
       if (kit && kit.kg === 350 && !kit.maxL) out.warn.push("Kit 350 kg: confirmă la furnizor lungimea maximă a porții.");
-      if (+e.coada < 0.4 * e.L) out.warn.push("Coada e sub 40% din lumină – recomandat 40–50%.");
-      if (sina && Lt > sina.L) out.warn.push(`Poarta (${Lt} mm) e mai lungă decât șina (${sina.L} mm) – ${Math.ceil(Lt / sina.L)} bucăți de șină.`);
+      if (nS > 1) out.warn.push(`Șina C (${Lt} mm, toată talpa) e mai lungă decât o bară de ${sinaL} mm: ${nS} bare + prelungire.`);
       out.area = (C * HF) / 1e6;
-      out.specs = [`lungime totală ${Lt} mm (lumină ${e.L} mm + coadă ${e.coada} mm)`, `înălțime ${HF} mm + cărucioare`, `ramă țeavă ${e.prof.replace(/x/g, "×")} mm`, `sistem autoportant ${kit ? kit.kg + " kg" : ""}`];
+      out.specs = [`lungime totală ${Lt} mm (intrare ${e.intr} + lumină ${L} + coadă ${coada} mm)`, `înălțime ${HF} mm + cărucioare`, `ramă țeavă ${e.prof.replace(/x/g, "×")} mm`, `sistem autoportant ${kit ? kit.kg + " kg" : ""}, șină C ${Lt} mm sudată pe talpă`, `cărucioare: 1 la ${c1} mm de marginea luminii, 2 la încă ${cC} mm (interax C)`];
       if (e.automat && e.automat !== "fără") out.specs.push(`pregătită pentru ${e.automat} (cremaliera nu este inclusă)`);
-      out.dimTxt = `aprox. ${Math.round(e.L / 10) * 10} × ${Math.round(e.HL / 10) * 10} mm`;
+      out.dimTxt = `aprox. ${Math.round(L / 10) * 10} × ${Math.round(e.HL / 10) * 10} mm`;
     }
     if (e.t === "racla") {
       const q = Math.max(1, Math.round(+e.q) || 1), npR = Math.round(+e.np), np = npR >= 2 ? npR : 4;

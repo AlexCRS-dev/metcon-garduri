@@ -22,7 +22,9 @@ const catalog = {
   matT: id => (D.mats.find(m => m.id === id) || { t: 2 }).t,
   shapes: () => [],
 };
-const el = (t, o = {}) => ({ ...G.defs(t, D.settings.learn), ...o });
+// racla nouă are lumina, înălțimea, tencuiala și soclul goale (DECIZII R-6): testele pornesc de la o raclă completată
+const RACLA = { L: 1700, H: 1040, decor: 6, soclu: 600 };
+const el = (t, o = {}) => ({ ...G.defs(t, D.settings.learn), ...(t === "racla" ? RACLA : {}), ...o });
 // copie JSON: tablourile create în contextul vm au alt prototip și deepStrictEqual le-ar respinge
 const build = (e, S = setari(), i = 0) => JSON.parse(JSON.stringify(G.build(e, i, S, catalog)));
 const piesa = (b, re) => b.pieces.filter(p => re.test(p.lab));
@@ -31,7 +33,7 @@ const diag = (w, h) => Math.round(Math.hypot(w, h));
 // Intrările comenzii, cum le-ar introduce Alex în aplicație
 const FAMILIA = {
   batanta2: el("batanta2", { L: 3600, decor: 7, H: 1650, ax: 490, prof: "60x40x3" }),
-  mica: el("mica", { L: 859, decor: 5, H: 1650, ax: 490, prof: "60x40x2" }),
+  mica: el("mica", { L: 859, decor: 5, H: 1650, ax: 490, prof: "60x40x2", profB: "60x40x3" }),
   autoportanta: el("autoportanta", { L: 3125, intr: 100, coada: 4500 - 3125 - 100, HL: 1400 + 150, car: 150, prof: "60x60x3", np: 3, v: 4 }),
   racle: [1700, 1707, 1917, 1917, 1962].map(L => el("racla", { L, decor: 6, H: 1040, prof: "50x30x2", v: 3 })),
 };
@@ -124,11 +126,37 @@ describe("Tablă și țeavă pentru toată comanda", () => {
   });
 });
 
-describe("Valorile implicite din aplicație = Rev. 4", () => {
-  const d = G.defs("autoportanta");
-  test("autoportantă: coada 1275", () => assert.equal(d.coada, 1275));
-  test("autoportantă: intrare în opritor 100", () => assert.equal(d.intr, 100));
-  test("autoportantă: înălțime lumină 1550 (ramă 1400 + cărucior 150)", () => assert.equal(d.HL - d.car, 1400));
+// Valorile implicite la autoportantă urmează DECIZII.md (AP-2), nu Rev. 4: Familia își setează explicit coada.
+describe("Autoportantă: valori implicite și cărucioare (DECIZII AP-2)", () => {
+  const baza = { L: 3125, intr: 100, car: 150, HL: 1550, prof: "60x60x3", np: 3, v: 4 };
+  test("coada goală = 1/3 din lumină, rotunjită la 5 mm", () => {
+    const b = build(el("autoportanta", { ...baza, coada: null }));
+    assert.equal(b.coada, 1040); assert.equal(b.W, 100 + 3125 + 1040);
+    assert.equal(build(el("autoportanta", { ...baza, L: 4000, coada: null })).coada, 1335);
+  });
+  for (const k of ["intr", "car"]) test(`${k} e obligatoriu (gol în elementul nou)`, () => {
+    assert.equal(G.defs("autoportanta")[k], null);
+    const b = build(el("autoportanta", { ...baza, [k]: null }));
+    assert.ok(b.blocked); assert.equal(b.pieces.length, 0); assert.match(b.warn.join(" "), /Completează/);
+  });
+  test("Familia: cărucioare la 100 și la încă 1025 mm (cât permite coada), avertisment lumină / interax peste 3", () => {
+    const b = build(FAMILIA.autoportanta);
+    assert.deepEqual(b.carts, [3325, 4350]);
+    assert.match(b.warn.join(" "), /peste 3/);
+  });
+  test("interax dat prea mare: avertisment că nu încape coada", () => {
+    const b = build(el("autoportanta", { ...baza, coada: 1275, cC: 1300 }));
+    assert.match(b.warn.join(" "), /Coada e prea scurtă/);
+  });
+  test("feroneria completă: șină, capace, rolă de capăt, primitor, ghidaj, opritor, cremaliera clientului", () => {
+    const h = build(FAMILIA.autoportanta).hw;
+    for (const id of ["25-240/XS/KIT", "25-230/XS", "CAPAC-SINA", "ROLA-CAPAT", "PRIMITOR", "GHIDAJ-SUS", "25-286", "CREMALIERA-CLIENT"]) assert.ok(h[id] > 0, id);
+    assert.equal(h["CAPAC-SINA"], 2); assert.equal(h["PRELUNGIRE-SINA"], undefined);
+  });
+  test("ramă prea joasă sau prea multe panouri: elementul se oprește", () => {
+    assert.ok(build(el("autoportanta", { ...baza, car: 1500 })).blocked);
+    assert.ok(build(el("autoportanta", { ...baza, np: 40 })).blocked);
+  });
 });
 
 // Robustețe: un câmp gol (null) sau 0 nu are voie să blocheze aplicația.
@@ -150,13 +178,13 @@ describe("Robustețe la câmpuri goale sau 0", () => {
       assert.equal(ruleazaCuLimita(`const e = { ...G.defs("stalpi"), imax: ${v} }; ${calcCompletEl}`), true);
     });
     test(`setări: pas urechi = ${v} nu dă eroare`, () => {
-      assert.equal(ruleazaCuLimita(`S.tab.step = ${v}; const e = G.defs("racla"); ${calcCompletEl}`), true);
+      assert.equal(ruleazaCuLimita(`S.tab.step = ${v}; const e = { ...G.defs("racla"), L: 1700, H: 1040, decor: 6, soclu: 600 }; ${calcCompletEl}`), true);
     });
     test(`setări: distanța între punți = ${v} nu blochează`, () => {
-      assert.equal(ruleazaCuLimita(`S.wave.seg = ${v}; const e = G.defs("racla"); ${calcCompletEl}`), true);
+      assert.equal(ruleazaCuLimita(`S.wave.seg = ${v}; const e = { ...G.defs("racla"), L: 1700, H: 1040, decor: 6, soclu: 600 }; ${calcCompletEl}`), true);
     });
     test(`setări: fante, distanța între rânduri = ${v} nu blochează`, () => {
-      assert.equal(ruleazaCuLimita(`S.fante.pitch = ${v}; const e = { ...G.defs("racla"), model: "fante" }; ${calcCompletEl}`), true);
+      assert.equal(ruleazaCuLimita(`S.fante.pitch = ${v}; const e = { ...G.defs("racla"), L: 1700, H: 1040, decor: 6, soclu: 600, model: "fante" }; ${calcCompletEl}`), true);
     });
   }
   // decizie Alex (DECIZII.md, GS-1): interax sub 100 mm sau gol nu se acceptă – elementul se oprește

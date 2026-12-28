@@ -11,7 +11,9 @@ for (const f of ["data.js", "geom.js"]) vm.runInContext(fs.readFileSync(new URL(
 const D = ctx.window.MC_DATA, G = ctx.window.MC_GEOM;
 const S = () => JSON.parse(JSON.stringify(D.settings));
 const cat = { hw: id => D.hw.find(h => h.id === id), mat: id => D.mats.find(m => m.id === id), matT: () => 2, shapes: () => [] };
-const el = (t, o = {}) => ({ ...G.defs(t, D.settings.learn), ...o });
+// racla nouă are lumina, înălțimea, tencuiala și soclul goale (DECIZII R-6): testele pornesc de la o raclă completată
+const RACLA = { L: 1700, H: 1040, decor: 6, soclu: 600 };
+const el = (t, o = {}) => ({ ...G.defs(t, D.settings.learn), ...(t === "racla" ? RACLA : {}), ...o });
 const build = e => JSON.parse(JSON.stringify(G.build(e, 0, S(), cat)));
 const veche = (t, o, sterge) => { const e = el(t, o); for (const k of sterge) delete e[k]; return e; };
 
@@ -40,7 +42,7 @@ describe("Bătuta se bifează", () => {
 
 describe("Câmpurile se ascund când opțiunea e debifată", () => {
   test("fără traversă: dispar axa, panoul de jos și valurile de jos", () => { const e = el("mica", { trav: "nu" }); for (const k of ["ax", "pjos", "vj"]) assert.equal(G.fieldOn(e, k), false, k); });
-  test("fără bătută: dispar lățimea, jocul și profilul bătutei; apare jocul la închidere", () => { const e = el("mica", { cuBat: "nu" }); for (const k of ["bat", "jbat", "profB"]) assert.equal(G.fieldOn(e, k), false, k); assert.equal(G.fieldOn(e, "jinch"), true); });
+  test("fără bătută: dispar lățimea, jocul și profilul bătutei; apare jocul la închidere", () => { const e = el("mica", { cuBat: "nu" }); for (const k of ["lB", "jbat", "profB"]) assert.equal(G.fieldOn(e, k), false, k); assert.equal(G.fieldOn(e, "jinch"), true); });
   test("model din galerie (DXF) sau plin: dispar valurile și amplitudinea", () => { for (const m of ["dxf", "plin", "fante"]) for (const k of ["vs", "vj", "A"]) assert.equal(G.fieldOn(el("batanta2", { model: m }), k), false, `${m}/${k}`); });
   test("stâlp îngropat: dispare placa; pe placă: dispare adâncimea", () => { assert.equal(G.fieldOn(el("stalpi", { montaj: "îngropat" }), "placa"), false); assert.equal(G.fieldOn(el("stalpi", { montaj: "placă de bază" }), "ingr"), false); });
 });
@@ -56,4 +58,35 @@ describe("Câmpuri obligatorii goale: elementul se oprește (T-2)", () => {
 describe("Racla: numere întregi și prinderi", () => {
   test("prinderi goale: nu mai dispar, se folosesc 4 cu avertisment", () => { const b = build(el("racla", { np: null })); assert.equal(b.pieces.filter(p => /prindere culisantă/.test(p.lab)).length, 4); assert.match(b.warn.join(" "), /Prinderi/); });
   test("bucăți identice 1,5 → 2, cu avertisment", () => { const b = build(el("racla", { q: 1.5 })); assert.equal(b.q, 2); assert.match(b.warn.join(" "), /întreg/); });
+});
+
+describe("Bătuta: profil ca rama, lungime H, capace (DECIZII PM-2, B-2)", () => {
+  const bat = b => b.pieces.filter(p => /bătută/.test(p.lab));
+  test("profil gol = profilul ramei, lungime = H, două capace din tablă 2 mm", () => {
+    const b = build(el("mica", { L: 859, decor: 5, H: 1650, prof: "60x40x2" }));
+    assert.equal(bat(b)[0].mat, "60x40x2"); assert.equal(bat(b)[0].len, 1650); assert.equal(bat(b)[0].cut, "90/90");
+    const cap = b.plates.filter(p => p.nm === "Capac bătută");
+    assert.equal(cap.length, 2); assert.deepEqual([cap[0].w, cap[0].h, cap[0].mat], [60, 40, "2-DC01"]);
+  });
+  test("lungimea se poate schimba", () => assert.equal(bat(build(el("mica", { lB: 1700 })))[0].len, 1700));
+  test("în lățime se scade latura bătutei din planul porții (80×40 → 80)", () => {
+    const b = build(el("mica", { L: 859, decor: 5, profB: "80x40x2" }));
+    assert.ok(b.specs[0].startsWith(`canat ${859 - 5 - 65 - 80 - 8} `), b.specs[0]);
+  });
+  test("batanta cu un canat cu bătută: aceeași regulă", () => {
+    const b = build(el("batanta1", { L: 1500, decor: 6, cuBat: "da", prof: "60x40x3" }));
+    assert.equal(bat(b).length, 1); assert.equal(b.plates.filter(p => p.nm === "Capac bătută").length, 2);
+  });
+});
+
+describe("Racla nouă: câmpuri goale, marcate și oprite (DECIZII R-6)", () => {
+  test("elementul nou are lumina, înălțimea, tencuiala și soclul goale", () => {
+    const d = G.defs("racla"); for (const k of ["L", "H", "decor", "soclu"]) assert.equal(d[k], null, k);
+  });
+  test("nimic completat: oprit, toate patru marcate", () => {
+    const b = JSON.parse(JSON.stringify(G.build(G.defs("racla"), 0, S(), cat)));
+    assert.ok(b.blocked); assert.deepEqual([...b.missing].sort(), ["H", "L", "decor", "soclu"]);
+  });
+  test("tencuiala 0 și soclul 0 sunt valori valide", () => assert.ok(!build(el("racla", { decor: 0, soclu: 0 })).blocked));
+  test("soclul gol oprește racla", () => assert.ok(build(el("racla", { soclu: null })).blocked));
 });
