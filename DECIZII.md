@@ -141,4 +141,4 @@ Când o decizie contrazice CLAUDE.md, decizia de aici e cea valabilă.
     - câmpurile obligatorii (lumina, înălțimea) goale sau 0 opresc elementul, cu mesaj (T-2);
     - racla: prinderi goale → 4, cu avertisment (R-1); bucăți identice rotunjite la întreg (T-8).
   - Rămân cu selectorul „— fără —”, care e deja o bifă: balama, pivot, opritor central, broască, mâner, capac, automatizare.
-  - **Încă de făcut** (de Claude Code): tencuiala decorativă pe proiect (R-5), capacele bătutei ca piese, profilul bătutei din biblioteca largă.
+  - **Făcut în 1.0.11:** tencuiala decorativă pe proiect (R-5), capacele bătutei ca piese, profilul bătutei implicit ca rama. **Încă de făcut:** biblioteca largă de profile (pentru bătută și peste tot).
