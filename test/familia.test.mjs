@@ -219,3 +219,22 @@ describe("Robustețe la câmpuri goale sau 0", () => {
     assert.ok(b.warn.length > 0 || b.panels.every(p => p.h > 0), `panouri: ${b.panels.map(p => p.w + "x" + p.h).join(", ")}`);
   });
 });
+
+describe("Închizători (1.0.16)", () => {
+  test("batanta are implicit fără închizătoare și fără mâner (costurile comenzii de referință nu se schimbă)", () => {
+    const b = build(FAMILIA.batanta2);
+    assert.equal(b.hw["CISA-EM"], undefined); assert.equal(b.hw.ZAVOR, undefined); assert.equal(b.hw["MANER-INOX"], undefined);
+  });
+  test("închizătoarea aleasă intră la feronerie și în specificații", () => {
+    const b = build({ ...FAMILIA.batanta2, broasca: "BROASCA-MEC", maner: "MANER-INOX" });
+    assert.equal(b.hw["BROASCA-MEC"], 1); assert.equal(b.hw["MANER-INOX"], 1);
+    assert.ok(b.specs.includes("închizătoare: broască mecanică cu clanță și yală"));
+    const m = build({ ...FAMILIA.mica, broasca: "ZAVOR" });
+    assert.equal(m.hw.ZAVOR, 1); assert.equal(m.hw["CISA-EM"], undefined);
+    assert.ok(m.specs.includes("închizătoare: zăvor / închizătoare simplă"));
+  });
+  test("poarta mică păstrează CISA ca implicit, cu numele din catalog", () => {
+    const m = build(FAMILIA.mica);
+    assert.equal(m.hw["CISA-EM"], 1); assert.ok(m.specs.includes("închizătoare: broască electromagnetică CISA + plăcuță"));
+  });
+});

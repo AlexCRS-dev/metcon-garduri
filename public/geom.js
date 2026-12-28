@@ -86,18 +86,19 @@ window.MC_GEOM = (() => {
       ["jm", "Joc între canate", "mm", 10, [10, 15]], ["H", "Înălțime țeavă", "mm", 1650], ["garda", "Gardă la sol", "mm", 50], ["trav", "Traversă despărțitoare", "sel", "da", ["da", "nu"]], ["ax", "Axa traversei de jos", "mm", 490], ["pjos", "Panou de jos (sub traversă)", "sel", "decupat", ["decupat", "plin", "fără tablă"]], 
       ["prof", "Profil ramă", "tube", "60x40x3"], ["vs", "Valuri sus", "n", 4], ["vj", "Valuri jos", "n", 1], ["A", "Amplitudine val", "mm", 55],
       ["tipBal", "Prindere canat", "sel", "balama sus + pivot jos", ["balama sus + pivot jos", "balama sus și jos"]], ["balama", "Balama", "hw:balama", "25-315"], ["pivot", "Pivot (jos)", "hw:pivot", "25-330"], ["opr", "Opritor central + zăvor", "hw:opritorCentral", "OPR-CENTRAL"],
+      ["broasca", "Închizătoare", "hw:broasca", "-"], ["maner", "Mâner", "hw:maner", "-"],
       ["automat", "Automatizare (o pune clientul)", "sel", "brațe", ["fără", "brațe", "subteran"]]] },
     batanta1: { name: "Poartă batantă 1 canat", short: "BAT1", f: [
       ["L", "Lumina între stâlpi", "mm", 1500], ["decor", "Scădere tencuială decorativă", "mm", 6, [2, 5, 6, 7]], ["jb", "Joc la balama", "mm", 65], ["cuBat", "Bătută", "sel", "nu", ["da", "nu"]], ["jinch", "Joc la închidere (fără bătută)", "mm", 15, [10, 15]],
       ["profB", "Profil bătută (gol = ca rama)", "tube", null], ["jbat", "Joc poartă–bătută", "mm", 8], ["lB", "Lungime bătută (gol = înălțimea porții)", "mm", null],
       ["H", "Înălțime țeavă", "mm", 1650], ["garda", "Gardă la sol", "mm", 50], ["trav", "Traversă despărțitoare", "sel", "da", ["da", "nu"]], ["ax", "Axa traversei de jos", "mm", 490], ["pjos", "Panou de jos (sub traversă)", "sel", "decupat", ["decupat", "plin", "fără tablă"]],  ["prof", "Profil ramă", "tube", "60x40x3"],
       ["vs", "Valuri sus", "n", 4], ["vj", "Valuri jos", "n", 1], ["A", "Amplitudine val", "mm", 45],
-      ["tipBal", "Prindere canat", "sel", "balama sus + pivot jos", ["balama sus + pivot jos", "balama sus și jos"]], ["balama", "Balama", "hw:balama", "25-315"], ["pivot", "Pivot (jos)", "hw:pivot", "25-330"], ["automat", "Automatizare (o pune clientul)", "sel", "fără", ["fără", "brațe", "subteran"]]] },
+      ["tipBal", "Prindere canat", "sel", "balama sus + pivot jos", ["balama sus + pivot jos", "balama sus și jos"]], ["balama", "Balama", "hw:balama", "25-315"], ["pivot", "Pivot (jos)", "hw:pivot", "25-330"], ["broasca", "Închizătoare", "hw:broasca", "-"], ["maner", "Mâner", "hw:maner", "-"], ["automat", "Automatizare (o pune clientul)", "sel", "fără", ["fără", "brațe", "subteran"]]] },
     mica: { name: "Poartă mică", short: "PM", f: [
       ["L", "Lumina între stâlpi (inclusiv bătuta, dacă are)", "mm", 859], ["decor", "Scădere tencuială decorativă", "mm", 5, [2, 5, 6, 7]], ["jb", "Joc la balama", "mm", 65], ["cuBat", "Bătută", "sel", "da", ["da", "nu"]],
       ["profB", "Profil bătută (gol = ca rama)", "tube", null], ["jbat", "Joc poartă–bătută", "mm", 8], ["lB", "Lungime bătută (gol = înălțimea porții)", "mm", null], ["jinch", "Joc la închidere (fără bătută)", "mm", 15, [10, 15]], ["H", "Înălțime țeavă", "mm", 1650], ["garda", "Gardă la sol", "mm", 50], ["trav", "Traversă despărțitoare", "sel", "da", ["da", "nu"]], ["ax", "Axa traversei de jos", "mm", 490], ["pjos", "Panou de jos (sub traversă)", "sel", "decupat", ["decupat", "plin", "fără tablă"]], 
       ["prof", "Profil ramă", "tube", "60x40x2"], ["vs", "Valuri sus", "n", 4], ["vj", "Valuri jos", "n", 1], ["A", "Amplitudine val", "mm", 25],
-      ["tipBal", "Prindere canat", "sel", "balama sus + pivot jos", ["balama sus + pivot jos", "balama sus și jos"]], ["balama", "Balama", "hw:balama", "25-315"], ["pivot", "Pivot (jos)", "hw:pivot", "25-330"], ["broasca", "Broască", "hw:broasca", "CISA-EM"], ["maner", "Mâner", "hw:maner", "MANER-INOX"]] },
+      ["tipBal", "Prindere canat", "sel", "balama sus + pivot jos", ["balama sus + pivot jos", "balama sus și jos"]], ["balama", "Balama", "hw:balama", "25-315"], ["pivot", "Pivot (jos)", "hw:pivot", "25-330"], ["broasca", "Închizătoare", "hw:broasca", "CISA-EM"], ["maner", "Mâner", "hw:maner", "MANER-INOX"]] },
     racla: { name: "Raclă gard (stâlpi beton)", short: "R", f: [
       ["L", "Lumina între stâlpi (sus)", "mm", null], ["Lj", "Lumina jos (gol = ca sus)", "mm", null], ["decor", "Scădere tencuială decorativă", "mm", null, [0, 2, 5, 6, 7]], ["pr", "Prindere pe parte (nominal)", "mm", 35],
       ["elemPr", "Prindere în stâlp", "sel", "diblu Fischer", ["diblu Fischer", "ancoră cu expandare", "ancoră chimică"]], ["H", "Înălțime raclă", "mm", null],
@@ -120,6 +121,8 @@ window.MC_GEOM = (() => {
     const g = S.tab.gap, out = { pieces: [], panels: [], plates: [], rects: [], hw: {}, warn: [], diags: [], name: e.label || TYPES[e.t].name, type: e.t, idx, W: 0, H: 0, yb: 0, q: 1, specs: [] };
     const pc = (mat, len, lab, cut, q = 1) => { for (let i = 0; i < q; i++) out.pieces.push({ mat, len: Math.round(len), lab, cut, el: idx }); };
     const hw = (id, q) => { if (id && id !== "-" && q > 0) out.hw[id] = (out.hw[id] || 0) + q; };
+    // textul închizătorii în specificații: numele din catalog, fără codul de furnizor
+    const inchTxt = id => { const h = ctx && ctx.hw && ctx.hw(id); const n = h ? h.name.replace(/\s*\(.*\)\s*$/, "") : id; return "închizătoare: " + n.charAt(0).toLowerCase() + n.slice(1); };
     const R = (x, y, w, h) => out.rects.push([x, y, w, h]);
     const fan = e.model === "fante" ? { w: +e.fw, pitch: +e.fp, lmin: +e.flmin, lmax: +e.flmax } : undefined;
     const P = (nm, bx, by, w, h, o = {}) => out.panels.push({ nm, bx, by, w: Math.floor(w), h: Math.floor(h), mat: e.mat, model: e.model, el: idx, dxf: e.dxf, dxfMode: e.dxfMode, dxfFit: e.dxfFit, fan, ...o });
@@ -164,9 +167,10 @@ window.MC_GEOM = (() => {
       if (bt) { R(W + +e.jbat, 0, batW(e), H); if (!bad) { batuta(H); anc("batuta", 1); } }
       out.W = n * W + (two ? +e.jm : 0) + (bt ? +e.jbat + batW(e) : 0); out.H = H; out.yb = +e.garda;
       const sj = e.tipBal === "balama sus și jos";
-      if (!bad) { hw(e.balama, sj ? 2 * n : n); if (!sj) hw(e.pivot, n); if (two) hw(e.opr, 1); anc("balama", sj ? 2 * n : n); if (!sj) anc("pivot", n); }
+      if (!bad) { hw(e.balama, sj ? 2 * n : n); if (!sj) hw(e.pivot, n); if (two) hw(e.opr, 1); hw(e.broasca, 1); hw(e.maner, 1); anc("balama", sj ? 2 * n : n); if (!sj) anc("pivot", n); }
       out.area = bad ? 0 : (out.W * H) / 1e6;
       out.specs = [`${two ? "2 canate" : "1 canat"} × ${W} × ${H} mm${bt ? ` + bătută ${batP(e).replace(/x/g, "×")}` : ""}`, `ramă țeavă ${e.prof.replace(/x/g, "×")} mm`, tr ? `traversă la ${e.ax} mm (prindere automatizare)` : "fără traversă – un singur panou de tablă pe canat", `gardă la sol ${e.garda} mm`];
+      if (e.broasca && e.broasca !== "-") out.specs.push(inchTxt(e.broasca));
       if (e.automat && e.automat !== "fără") out.specs.push(`pregătită pentru automatizare (${e.automat})`);
       if (!bad) verificaBalama(out, e, ctx, n, W, short);
       if (!tr && e.automat === "brațe") out.warn.push("Poartă fără traversă cu automatizare pe brațe: verifică unde se prind brațele pe canat.");
@@ -189,7 +193,7 @@ window.MC_GEOM = (() => {
       out.W = W + (bt ? +e.jbat + batW(e) : +e.jinch); out.H = H; out.yb = +e.garda;
       out.area = bad ? 0 : (out.W * H) / 1e6;
       out.specs = [`canat ${W} × ${H} mm${bt ? ` + bătută ${batP(e).replace(/x/g, "×")}` : ""}`, `ramă țeavă ${e.prof.replace(/x/g, "×")} mm`, tr ? `traversă la ${e.ax} mm` : "fără traversă – un singur panou de tablă"];
-      if (e.broasca && e.broasca !== "-") out.specs.push("încuietoare electromagnetică");
+      if (e.broasca && e.broasca !== "-") out.specs.push(inchTxt(e.broasca));
       if (e.maner && e.maner !== "-") out.specs.push("mâner inox");
       out.dimTxt = `aprox. ${Math.round(e.L / 10) * 10} × ${H} mm`;
       if (W < 500) out.warn.push("Canatul iese sub 500 mm – verifică lumina.");
