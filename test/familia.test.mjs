@@ -193,9 +193,12 @@ describe("Robustețe la câmpuri goale sau 0", () => {
     assert.ok(b.blocked); assert.equal(b.pieces.length, 0); assert.equal(b.panels.length, 0);
     assert.ok(b.warn.some(w => /interax/i.test(w)), b.warn.join(" | "));
   });
-  test("gard pe stâlpi: interax 100 se acceptă", () => {
+  test("gard pe stâlpi: interax 100 trece de validare, dar nu încape stâlpul + prinderile: mesaj clar, fără blocare", () => {
     assert.equal(ruleazaCuLimita(`const e = { ...G.defs("stalpi"), imax: 100 }; ${calcCompletEl}`, 5000), true);
-    const b = build(el("stalpi", { imax: 100 })); assert.ok(!b.blocked); assert.ok(b.q > 0);
+    const b = build(el("stalpi", { imax: 100 })); assert.ok(b.blocked); assert.match(b.warn.join(" "), /prea mic/);
+  });
+  test("gard pe stâlpi: interax 500 se calculează", () => {
+    const b = build(el("stalpi", { imax: 500 })); assert.ok(!b.blocked); assert.equal(b.posts.n, 21);
   });
   test("setări corecte: fantele și punțile ies la fel ca înainte de protecții", () => {
     const S = setari(), p = build(el("racla", { model: "fante" }), S).panels[0];

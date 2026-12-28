@@ -90,3 +90,32 @@ describe("Racla nouă: câmpuri goale, marcate și oprite (DECIZII R-6)", () => 
   test("tencuiala 0 și soclul 0 sunt valori valide", () => assert.ok(!build(el("racla", { decor: 0, soclu: 0 })).blocked));
   test("soclul gol oprește racla", () => assert.ok(build(el("racla", { soclu: null })).blocked));
 });
+
+describe("Gard pe stâlpi metalici (DECIZII)", () => {
+  const b = build(el("stalpi", { Ltot: 6000, imax: 2000, H: 1000, stalp: "60x60x2", prof: "50x30x2" }));
+  test("3 panouri, 4 stâlpi îngropați 500: lungime = îngropare + gardă 30 + H", () => {
+    assert.equal(b.posts.n, 4); assert.equal(b.pieces.filter(p => p.lab === "stâlp")[0].len, 500 + 30 + 1000);
+  });
+  test("panou = interax − stâlp − 2 × 35 (prinderi culisante, nu urechi)", () => {
+    assert.ok(b.specs[0].startsWith(`3 panouri × ${2000 - 60 - 70} `), b.specs[0]);
+    assert.equal(b.plates.filter(p => /Ureche/.test(p.nm)).length, 0);
+    assert.equal(b.pieces.filter(p => p.lab === "prindere culisantă").length, 12);
+  });
+  test("capac sudat din tablă, după secțiunea stâlpului", () => {
+    const c = b.plates.filter(p => p.nm === "Capac stâlp"); assert.equal(c.length, 4); assert.deepEqual([c[0].w, c[0].h], [60, 60]);
+  });
+  test("tijă filetată: o tijă la două prinderi față în față", () => assert.equal(b.hw["TIJA-M8"], 2 * 4));
+  test("placă de bază: numărul de ancore din câmp (GS-3)", () => {
+    const p = build(el("stalpi", { Ltot: 6000, montaj: "placă de bază", nAnc: 6 }));
+    assert.equal(p.hw["FBN-M10"], 6 * 4); assert.equal(p.plates.find(x => x.nm === "Placă bază stâlp").sl.length, 6);
+  });
+  test("stâlp 80×80 pe placă de 6 mm: propune 200×200×8", () => {
+    assert.match(build(el("stalpi", { montaj: "placă de bază", stalp: "80x80x3" })).warn.join(" "), /200×200×8/);
+  });
+});
+
+describe("Racla: lumina sus / jos și cursa prinderii (27–39 mm cu țevi de 23)", () => {
+  test("lățimea după media luminilor", () => assert.equal(build(el("racla", { L: 1700, Lj: 1710, decor: 6 })).W, 1705 - 6 - 70));
+  test("stâlpi în cumpănă: fără avertisment", () => assert.doesNotMatch(build(el("racla", { L: 1700, Lj: 1710, decor: 6 })).warn.join(" "), /strâmbi/));
+  test("diferență prea mare între sus și jos: avertisment", () => assert.match(build(el("racla", { L: 1700, Lj: 1740, decor: 6 })).warn.join(" "), /strâmbi/));
+});

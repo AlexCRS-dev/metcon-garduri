@@ -4,6 +4,7 @@ window.MC_GEOM = (() => {
   const td = k => { const [a, b, t] = String(k).split("x").map(Number); return { a, b, t }; };
   const kgmK = k => { const d = td(k); return D.kgm(d.a, d.b, d.t); };
   // valoare pozitivă sau rezerva: un câmp gol (null) sau 0 în setări nu are voie să blocheze calculul
+  const nf1 = v => String(Math.round(v * 10) / 10).replace(".", ",");
   const pos = (v, d) => (Number.isFinite(+v) && +v > 0 ? +v : d);
   // traversa despărțitoare la porți: „nu” = un singur panou de tablă pe toată înălțimea canatului.
   // Proiectele vechi nu au câmpul: acolo axa 0 sau goală înseamnă fără traversă (așa a fost folosită).
@@ -24,7 +25,7 @@ window.MC_GEOM = (() => {
     if (k === "bat" || k === "jbat" || k === "profB" || k === "lB") return onBat(e);
     if (k === "jinch") return !onBat(e);
     if (k === "ingr") return e.montaj === "îngropat";
-    if (k === "placa" || k === "placaMat") return e.montaj !== "îngropat";
+    if (k === "placa" || k === "placaMat" || k === "nAnc") return e.montaj !== "îngropat";
     return true;
   }
   // valoarea afișată în selector pentru câmpurile noi, la proiectele vechi
@@ -32,6 +33,9 @@ window.MC_GEOM = (() => {
   // câmpuri fără de care elementul nu se poate calcula (gol, 0 sau negativ = oprit, nu cote greșite)
   const REQ = { autoportanta: ["L", "HL", "intr", "car"], batanta2: ["L", "H"], batanta1: ["L", "H"], mica: ["L", "H"], racla: ["L", "H"], stalpi: ["Ltot", "H"] };
   const NE = { racla: ["decor", "soclu"] };
+  const cursa = S => { const p = S.prindere, L = +p.len || 23, t = +p.t || 3, sd = p.sudura ?? 1, sp = p.supr ?? 10; return { min: L + t + sd, max: L + (L - sp) + t }; };
+  // placa de bază propusă după stâlp (DECIZII): 60 → 150×6 M10, 80 → 200×8 M12, 100 → 250×10 M16
+  const placaPreset = a => (a <= 60 ? { b: 150, t: 6, m: "M10" } : a <= 80 ? { b: 200, t: 8, m: "M12" } : { b: 250, t: 10, m: "M16" });
   const gol = v => v === null || v === undefined || v === "" || !Number.isFinite(+v) || +v < 0;
   // bătuta: profil implicit ca rama; în lățime se scade latura din planul porții (DECIZII PM-2)
   const batP = e => e.profB || e.prof, batW = e => td(batP(e)).a;
@@ -75,15 +79,18 @@ window.MC_GEOM = (() => {
       ["prof", "Profil ramă", "tube", "60x40x2"], ["vs", "Valuri sus", "n", 4], ["vj", "Valuri jos", "n", 1], ["A", "Amplitudine val", "mm", 25],
       ["balama", "Balama (sus)", "hw:balama", "25-315"], ["pivot", "Pivot (jos)", "hw:pivot", "25-330"], ["broasca", "Broască", "hw:broasca", "CISA-EM"], ["maner", "Mâner", "hw:maner", "MANER-INOX"]] },
     racla: { name: "Raclă gard (stâlpi beton)", short: "R", f: [
-      ["L", "Lumina între stâlpi", "mm", null], ["decor", "Scădere tencuială decorativă", "mm", null, [0, 2, 5, 6, 7]], ["pr", "Prindere pe parte", "mm", 35], ["H", "Înălțime raclă", "mm", null],
+      ["L", "Lumina între stâlpi (sus)", "mm", null], ["Lj", "Lumina jos (gol = ca sus)", "mm", null], ["decor", "Scădere tencuială decorativă", "mm", null, [0, 2, 5, 6, 7]], ["pr", "Prindere pe parte (nominal)", "mm", 35],
+      ["elemPr", "Prindere în stâlp", "sel", "diblu Fischer", ["diblu Fischer", "ancoră cu expandare", "ancoră chimică"]], ["H", "Înălțime raclă", "mm", null],
       ["soclu", "Înălțime soclu", "mm", null], ["prof", "Profil ramă", "tube", "50x30x2"], ["v", "Valuri", "n", 3], ["A", "Amplitudine val", "mm", 45],
       ["np", "Prinderi pe raclă", "n", 4], ["q", "Bucăți identice", "n", 1]] },
     stalpi: { name: "Gard pe stâlpi metalici", short: "GS", f: [
       ["Ltot", "Lungime gard (ax primul – ax ultimul stâlp)", "mm", 10000], ["imax", "Interax maxim", "mm", 2000], ["H", "Înălțime panou", "mm", 1000],
-      ["garda", "Gardă la sol / soclu", "mm", 100], ["prof", "Profil ramă panou", "tube", "50x30x2"], ["stalp", "Profil stâlp", "tube", "60x60x2"],
-      ["montaj", "Montaj stâlp", "sel", "placă de bază", ["placă de bază", "îngropat"]], ["ingr", "Adâncime îngropare", "mm", 600],
-      ["placa", "Latură placă de bază", "mm", 200], ["placaMat", "Material placă", "mat", "6-S235"], ["jp", "Joc panou–stâlp", "mm", 10],
-      ["v", "Valuri", "n", 3], ["A", "Amplitudine val", "mm", 45], ["capac", "Capac stâlp", "hw:capac", "CAPAC-60"]] },
+      ["garda", "Gardă sub raclă", "mm", 30], ["prof", "Profil ramă panou", "tube", "50x30x2"], ["stalp", "Profil stâlp", "tube", "60x60x2"],
+      ["montaj", "Montaj stâlp", "sel", "îngropat", ["îngropat", "placă de bază", "placă de ancorare"]], ["ingr", "Adâncime îngropare", "mm", 500, [400, 500, 600, 800]],
+      ["placa", "Latură placă (gol = după stâlp)", "mm", null], ["placaMat", "Material placă", "mat", "6-S235"], ["nAnc", "Ancore pe placă", "n", 4],
+      ["dep", "Depășire stâlp peste raclă", "mm", 0, [0, 20, 50]], ["pr", "Prindere pe parte (nominal)", "mm", 35],
+      ["elemPr", "Prindere în stâlp", "sel", "tijă filetată prin stâlp", ["tijă filetată prin stâlp", "nit-piuliță + șurub"]],
+      ["v", "Valuri", "n", 3], ["A", "Amplitudine val", "mm", 45]] },
   };
   for (const k in TYPES) TYPES[k].f.push(...COMMON);
   const defs = (t, learn) => { const o = { t }; for (const f of TYPES[t].f) o[f[0]] = f[3]; const l = learn && learn[t]; if (l) { o.oameni = l[0]; o.zile = l[1]; } return o; };
@@ -202,36 +209,58 @@ window.MC_GEOM = (() => {
       const q = Math.max(1, Math.round(+e.q) || 1), npR = Math.round(+e.np), np = npR >= 2 ? npR : 4;
       if (npR !== np) out.warn.push("Prinderi pe raclă: minimum 2 – calculul folosește 4. Completează numărul.");
       if (+e.q !== q) out.warn.push(`Bucăți identice: se folosește ${q} (număr întreg).`);
-      const T = td(e.prof).a, Lr = e.L - e.decor - 2 * e.pr, H = +e.H, pr = S.prindere;
+      const lj = +e.Lj > 0 ? +e.Lj : +e.L, lm = (+e.L + lj) / 2, T = td(e.prof).a, Lr = Math.round(lm - e.decor - 2 * e.pr), H = +e.H, pr = S.prindere, cr = cursa(S);
+      const jSus = (+e.L - e.decor - Lr) / 2, jJos = (lj - e.decor - Lr) / 2;
+      if ([jSus, jJos].some(j => j < cr.min - .5 || j > cr.max + .5)) out.warn.push(`Stâlpii sunt prea strâmbi pentru prinderile culisante: jocul pe parte iese ${nf1(jSus)} mm sus și ${nf1(jJos)} mm jos, iar prinderea acoperă ${cr.min}–${cr.max} mm. Verifică luminile.`);
       pc(e.prof, Lr, "R oriz.", "45/45", 2 * q); pc(e.prof, H, "R montant", "45/45", 2 * q);
       pc(pr.tubeOut, pr.len, "prindere fixă", "90/90", np * q); pc(pr.tubeIn, pr.len, "prindere culisantă", "90/90", np * q);
       R(0, 0, T, H); R(Lr - T, 0, T, H); R(0, 0, Lr, T); R(0, H - T, Lr, T);
       for (let i = 0; i < q; i++) P(`R ${Lr}${q > 1 ? ` (${i + 1}/${q})` : ""}`, T + g, T + g, Lr - 2 * T - 2 * g, H - 2 * T - 2 * g, { nw: +e.v, A: +e.A, lam: Lr * .95, ph: .6, copy: i > 0 });
       for (let i = 0; i < np * q; i++) out.plates.push(plate("Plăcuță prindere", pr.w, pr.h, `${pr.t}-S235`, [[pr.w / 2, pr.holeY, pr.hole / 2]]));
+      const fe = +pr.fromEdge || 200; for (const y of [fe, H - fe]) { R(-e.pr, y - 12, e.pr, 25); R(Lr, y - 12, e.pr, 25); }
       DG("ramă", Lr, H, q);
       out.W = Lr; out.H = H; out.q = q; out.yb = +e.soclu + 20; out.soclu = +e.soclu;
-      anc("prindere", np * q);
+      if (e.elemPr === "ancoră chimică") hw("CHIMIC", 1); else if (e.elemPr === "ancoră cu expandare") hw("CONEXPAND-M10", np * q); else anc("prindere", np * q);
       out.area = (Lr * H * q) / 1e6;
-      out.specs = [`${q > 1 ? q + " buc. × " : ""}${Lr} × ${H} mm`, `ramă țeavă ${e.prof.replace(/x/g, "×")} mm`, "prinderi culisante pe stâlpii de beton"];
+      out.specs = [`${q > 1 ? q + " buc. × " : ""}${Lr} × ${H} mm`, `ramă țeavă ${e.prof.replace(/x/g, "×")} mm`, `prinderi culisante pe stâlpii de beton (${np} pe raclă, la ${+pr.fromEdge || 200} mm de sus și de jos, ${e.elemPr || "diblu Fischer"})`];
+      if (+e.Lj > 0 && +e.Lj !== +e.L) out.specs.push(`lumina sus ${e.L} / jos ${e.Lj} mm – lățime după medie`);
       out.dimTxt = `aprox. ${Math.round(e.L / 10) * 10} × ${H} mm${q > 1 ? ` / bucată (${q} buc.)` : ""}`;
     }
     if (e.t === "stalpi") {
       // interax gol / sub 100 mm nu se acceptă (decizie Alex, 21.12.2026): ar da mii de panouri și ar bloca aplicația
       const IMIN = 100, imax = +e.imax;
       if (!(imax >= IMIN)) { out.blocked = true; out.area = 0; out.missing = ["imax"]; out.warn.push(`Interax maxim: minimum ${IMIN} mm. Elementul nu intră în calcul până nu e corectat.`); return out; }
-      const T = td(e.prof).a, S2 = td(e.stalp).a, N = Math.max(1, Math.ceil(e.Ltot / imax)), ia = e.Ltot / N, Lp = Math.floor(ia - S2 - 2 * e.jp), H = +e.H;
-      const postL = +e.garda + H + 50 + (e.montaj === "îngropat" ? +e.ingr : -(+ctx.matT(e.placaMat)));
+      const T = td(e.prof).a, sd = td(e.stalp), S2 = sd.a, N = Math.max(1, Math.ceil(e.Ltot / imax)), ia = e.Ltot / N, jp = +e.pr > 0 ? +e.pr : 35, Lp = Math.floor(ia - S2 - 2 * jp), H = +e.H;
+      const garda = Math.max(0, +e.garda || 0), dep = Math.max(0, +e.dep || 0), ing = e.montaj === "îngropat", pp = placaPreset(S2), cr = cursa(S), prS = S.prindere;
+      if (Lp < 2 * T + 200) { out.blocked = true; out.area = 0; out.warn.push("Interaxul e prea mic pentru stâlp și prinderi. Mărește interaxul maxim."); return out; }
+      if (jp < cr.min || jp > cr.max) out.warn.push(`Prinderea pe parte (${jp} mm) iese din cursa prinderii culisante (${cr.min}–${cr.max} mm).`);
+      const tp = ing ? 0 : ctx.matT(e.placaMat), postL = garda + H + dep + (ing ? Math.max(0, +e.ingr || 0) : -tp);
       pc(e.stalp, postL, "stâlp", "90/90", N + 1);
       pc(e.prof, Lp, "GS oriz.", "45/45", 2 * N); pc(e.prof, H, "GS montant", "45/45", 2 * N);
-      for (let i = 0; i < N; i++) P(`GS ${Lp}${N > 1 ? ` (${i + 1}/${N})` : ""}`, T + g, T + g, Lp - 2 * T - 2 * g, H - 2 * T - 2 * g, { nw: +e.v, A: +e.A, lam: Lp * .95, ph: .6, copy: i > 0 });
-      R(0, 0, T, H); R(Lp - T, 0, T, H); R(0, 0, Lp, T); R(0, H - T, Lp, T);
-      if (e.montaj !== "îngropat") { const b = +e.placa, h = 25; for (let i = 0; i <= N; i++) out.plates.push(plate("Placă bază stâlp", b, b, e.placaMat, [[h, h, 7], [b - h, h, 7], [h, b - h, 7], [b - h, b - h, 7]])); hw("FBN-M10", 4 * (N + 1)); }
-      for (let i = 0; i < 4 * N; i++) out.plates.push(plate("Ureche prindere panou", 40, 60, "4-S235", [[20, 40, 4.5]]));
-      hw("SURUB-M8", 4 * N); hw(e.capac, N + 1);
+      // prinderi culisante, ca la stâlpii de beton: 4 pe panou, la fromEdge de sus și de jos
+      const np = 4 * N, M8 = 9;
+      pc(prS.tubeOut, prS.len, "prindere fixă", "90/90", np); pc(prS.tubeIn, prS.len, "prindere culisantă", "90/90", np);
+      for (let i = 0; i < np; i++) out.plates.push(plate("Plăcuță prindere", prS.w, prS.h, `${prS.t}-S235`, [[prS.w / 2, prS.holeY, M8 / 2]]));
+      if (e.elemPr === "nit-piuliță + șurub") { hw("NIT-PIULITA-M8", np); hw("SURUB-M8", np); } else { hw("TIJA-M8", 2 * (N + 1)); hw("SURUB-M8", np); }
+      for (let i = 0; i < N + 1; i++) out.plates.push(plate("Capac stâlp", sd.a, sd.b, "2-DC01", []));
+      if (!ing) {
+        const b = +e.placa > 0 ? +e.placa : pp.b, h = 25, na = Math.max(1, Math.round(+e.nAnc) || 4), gau = na === 4 ? [[h, h], [b - h, h], [h, b - h], [b - h, b - h]] : Array.from({ length: na }, (_, k) => [b / 2 + (b / 2 - h) * Math.cos(2 * Math.PI * k / na), b / 2 + (b / 2 - h) * Math.sin(2 * Math.PI * k / na)]);
+        const anco = e.montaj === "placă de ancorare";
+        for (let i = 0; i <= N; i++) out.plates.push(plate(anco ? "Placă de ancorare stâlp" : "Placă bază stâlp", b, b, e.placaMat, anco ? [] : gau.map(([x, y]) => [x, y, 7])));
+        if (!anco) hw("FBN-M10", na * (N + 1)); else out.warn.push("Placa de ancorare se toarnă în fundație: mustățile (armătura) nu sunt incluse în listă.");
+        if (tp < pp.t) out.warn.push(`Stâlp ${S2}×${sd.b}: se propune placă ${pp.b}×${pp.b}×${pp.t} cu ancore ${pp.m}. Placa aleasă are ${tp} mm.`);
+        if (H > 1500 && (e.model === "plin" || (e.model === "valuri" && +e.v <= 1))) out.warn.push("Panouri pline sau aproape pline peste 1,5 m iau vânt ca o velă: verifică placa și ancorele.");
+      }
+      for (let i = 0; i <= N; i++) R(i * ia, -garda, S2, garda + H + dep);
+      for (let i = 0; i < N; i++) {
+        const ox = i * ia + S2 + jp;
+        R(ox, 0, T, H); R(ox + Lp - T, 0, T, H); R(ox, 0, Lp, T); R(ox, H - T, Lp, T);
+        P(`GS ${Lp}${N > 1 ? ` (${i + 1}/${N})` : ""}`, ox + T + g, T + g, Lp - 2 * T - 2 * g, H - 2 * T - 2 * g, { nw: +e.v, A: +e.A, lam: Lp * .95, ph: .6, copy: i > 0 });
+      }
       DG("ramă panou", Lp, H, N);
-      out.W = Lp; out.H = H; out.q = N; out.yb = +e.garda; out.posts = { n: N + 1, w: S2, ia };
+      out.W = e.Ltot + S2; out.H = H + dep; out.q = 1; out.yb = garda; out.posts = { n: N + 1, w: S2, ia }; out.drawAll = true;
       out.area = (e.Ltot * H) / 1e6;
-      out.specs = [`${N} panouri × ${Lp} × ${H} mm`, `${N + 1} stâlpi ${e.stalp.replace(/x/g, "×")} mm, ${e.montaj}`, `ramă panou ${e.prof.replace(/x/g, "×")} mm`];
+      out.specs = [`${N} panouri × ${Lp} × ${H} mm`, `${N + 1} stâlpi ${e.stalp.replace(/x/g, "×")} mm × ${postL} mm, ${e.montaj}${ing ? ` (${e.ingr} mm în fundație)` : ""}, cu capac sudat`, `ramă panou ${e.prof.replace(/x/g, "×")} mm`, `prinderi culisante (4 pe panou, ${e.elemPr})`];
       out.dimTxt = `${(e.Ltot / 1000).toFixed(2).replace(".", ",")} m liniari × ${H} mm`;
     }
     const mt = ctx.mat(e.mat);

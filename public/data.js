@@ -74,6 +74,9 @@ window.MC_DATA = (() => {
     { id: "CHIMIC", cat: "chimic", name: "Ancoră chimică (cartuș) + tije M12", price: 120, src: "estimat", supplier: "—" },
     { id: "CAPAC-60", cat: "capac", name: "Capac stâlp tablă 60×60", price: 12, src: "estimat", supplier: "Stift" },
     { id: "CAPAC-80", cat: "capac", name: "Capac stâlp tablă 80×80", price: 15, src: "estimat", supplier: "Stift" },
+    { id: "TIJA-M8", cat: "prindere", name: "Tijă filetată M8 prin stâlp, cu piulițe și șaibe (preț de completat)", price: 0, src: "de completat", supplier: "—" },
+    { id: "NIT-PIULITA-M8", cat: "prindere", name: "Nit-piuliță M8 (piuliță expandabilă) (preț de completat)", price: 0, src: "de completat", supplier: "—" },
+    { id: "CONEXPAND-M10", cat: "ancora", name: "Ancoră cu expandare (conexpand) M10 (preț de completat)", price: 0, src: "de completat", supplier: "—" },
     { id: "SURUB-M8", cat: "surub", name: "Set șurub M8 + piuliță + șaibă inox", price: 2.5, src: "estimat", supplier: "—" },
   ];
 
@@ -84,7 +87,7 @@ window.MC_DATA = (() => {
     tab: { d: 10, l: 30, first: 30, step: 250, gap: 1 },
     wave: { edge: 45, bridge: 15, seg: 450, wmin: 8, wmax: 40, wmaxSmall: 30 },
     fante: { w: 10, pitch: 55, lmin: 60, lmax: 240, gmin: 30, gmax: 120 },
-    prindere: { w: 45, h: 70, t: 3, hole: 11, holeY: 22, tubeOut: "30x30x2", tubeIn: "25x25x2", len: 23, fromEdge: 200 },
+    prindere: { w: 45, h: 70, t: 3, hole: 11, holeY: 22, tubeOut: "30x30x2", tubeIn: "25x25x2", len: 23, fromEdge: 200, sudura: 1, supr: 10 },
     ancPer: { balama: 4, pivot: 2, batuta: 3, prindere: 1, carucior: 4, opritor: 2 },
     cost: { consumKg: 0.6, vopsireM2: 85, laserM: 2, omZi: 300, transport: 300, stocInCost: true },
     learn: { autoportanta: [2, 2.5], batanta2: [2, 2], batanta1: [2, 1.2], mica: [2, 1], racla: [2, 0.4], stalpi: [2, 0.25] },
