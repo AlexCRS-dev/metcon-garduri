@@ -203,7 +203,7 @@ window.MC_GEOM = (() => {
       if (sina && sina.h && td0.b < sina.h) out.warn.push(`Profilul ramei (${e.prof.replace(/x/g, "×")}) e mai îngust decât șina C (${sina.h} mm): rama trebuie să fie cel puțin cât șina.`);
       // feronerie completă (AP-5): ce nu e în kit se adaugă separat
       const inKit = k => !!(kit && kit.inc && kit.inc.includes(k));
-      hw(e.kit, 1); hw(e.sina, nS); if (nS > 1) hw("PRELUNGIRE-SINA", nS - 1); hw("CAPAC-SINA", 2);
+      hw(e.kit, 1); hw(e.sina, nS); if (nS > 1) hw("PRELUNGIRE-SINA", nS - 1); if (!inKit("capacSina")) hw("CAPAC-SINA", 2);
       if (!inKit("rolaCapat")) hw("ROLA-CAPAT", 1); if (!inKit("primitor")) hw("PRIMITOR", 1); if (!inKit("ghidaj")) hw(e.ghidaj, 1); if (!inKit("opritor")) hw(e.opritor, 1);
       if (e.automat && e.automat !== "fără") hw("CREMALIERA-CLIENT", Math.ceil(Lt / 1000));
       anc("carucior", 2); anc("opritor", 1);

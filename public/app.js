@@ -438,7 +438,7 @@ function vCatalog() {
 }
 /* ---------- setări ---------- */
 function vSettings() {
-  const s = S(), num = (pth, lab, val, u = "") => `<div class="f"><label>${lab}${u ? " (" + u + ")" : ""}<input type="number" step="any" data-s="${pth}" value="${esc(val)}"></label></div>`, txt = (pth, lab, val) => `<div class="f"><label>${lab}<input data-s="${pth}" value="${esc(val)}"></label></div>`;
+  const s = S(), num = (pth, lab, val, u = "") => `<div class="f"><label>${lab}${u ? " (" + u + ")" : ""}<input type="number" step="any" data-s="${pth}" value="${esc(val)}"></label></div>`, txt = (pth, lab, val) => `<div class="f"><label>${lab}<input data-s="${pth}" value="${esc(val)}"></label></div>`; TVA_OK = +s.tva;
   return `<div class="card"><h3>Firma (apare pe ofertă)</h3><div class="grid">${txt("firma", "Nume comercial", s.firma)}${txt("tel", "Telefon", s.tel)}${txt("email", "Email", s.email)}${txt("site", "Site", s.site)}${txt("adresa", "Adresă", s.adresa)}${txt("certificari", "Certificări", s.certificari)}${txt("plata", "Condiții de plată", s.plata)}${txt("culoare", "Finisaj implicit", s.culoare)}${num("valab", "Valabilitate ofertă", s.valab, "zile")}${num("nextOffer", "Următorul nr. de ofertă", s.nextOffer)}${num("tva", "TVA", s.tva, "%")}</div>
    <div class="bar"><label class="btn" for="logoUp">Încarcă logo (PNG/SVG)</label><input type="file" id="logoUp" accept="image/*" hidden>${s.logo ? `<img src="${s.logo}" alt="logo" style="max-height:44px"><button class="sm del" id="logoRm">Scoate logo</button>` : `<img src="${LOGO_DEF}" alt="logo implicit" style="max-height:44px"><span class="note">Logo-ul METCON e pus implicit. Încarcă altul doar dacă vrei să-l schimbi.</span>`}</div></div>
    <div class="card"><h3>Prețuri și adaos</h3><div class="grid"><div class="f"><label>Mod implicit<select data-s="pricing~mode"><option value="adaos" ${s.pricing.mode === "adaos" ? "selected" : ""}>cost + adaos</option><option value="m2" ${s.pricing.mode === "m2" ? "selected" : ""}>preț pe m²</option></select></label></div>${num("pricing~adaos", "Adaos", s.pricing.adaos, "%")}${Object.keys(T).map(k => num("pricing~m2~" + k, "lei/m² – " + T[k].name, s.pricing.m2[k] || 700)).join("")}</div></div>
@@ -600,7 +600,7 @@ document.addEventListener("input", e => {
   const t = e.target, p = curP();
   if (t.dataset.e != null) { const el = p.els[+t.dataset.e]; el[t.dataset.k] = valOf(t); if (t.tagName === "SELECT" && t.dataset.k === "model") { compute(p); save(); render(); } else soft(); return; }
   if (t.dataset.p) { setPath(p, t.dataset.p.replace(/\./g, "~"), valOf(t)); if (t.dataset.p === "clientName") { const c = ST.clients.find(c => c.name === t.value); p.clientId = c ? c.id : null; } soft(); return; }
-  if (t.dataset.s) { setPath(ST.settings, t.dataset.s, valOf(t)); save(); return; }
+  if (t.dataset.s) { setPath(ST.settings, t.dataset.s, valOf(t)); if (t.dataset.s === "tva") recalcTva(t.value); save(); return; }
   if (t.dataset.c) { setPath(ST.catalog, t.dataset.c, valOf(t)); save(); return; }
   if (t.dataset.mod) { const [i, k] = t.dataset.mod.split("~"); ST.models[+i][k] = t.type === "number" ? +t.value : t.value; save(); return; }
   if (t.dataset.cl) { const [i, k] = t.dataset.cl.split("~"); ST.clients[+i][k] = t.value; save(); return; }
@@ -697,6 +697,18 @@ async function uploadFiles(list, kind) {
   save(); render();
 }
 function shrink(dataUrl, max = 2000) { return new Promise(res => { const img = new Image(); img.onload = () => { const s = Math.min(1, max / Math.max(img.width, img.height)); if (s >= 1) return res(dataUrl); const c = document.createElement("canvas"); c.width = img.width * s; c.height = img.height * s; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", .88)); }; img.onerror = () => res(dataUrl); img.src = dataUrl; }); }
+/* ---------- TVA: prețurile din catalog sunt cu TVA; la schimbarea cotei se recalculează (decizie Alex, 28.12.2026) ---------- */
+let TVA_OK = null;
+function recalcTva(raw) {
+  const nv = +raw; if (raw === "" || !Number.isFinite(nv) || nv < 0 || nv > 100) return;
+  if (TVA_OK == null) { TVA_OK = nv; return; }
+  if (nv === TVA_OK) return;
+  const f = (1 + nv / 100) / (1 + TVA_OK / 100), c = C();
+  for (const k in c.tubes) if (+c.tubes[k].price) c.tubes[k].price *= f;
+  for (const h of c.hw) if (+h.price) h.price *= f;
+  for (const m of c.mats) if (+m.leiKg) m.leiKg *= f;
+  TVA_OK = nv; toast(`Prețurile din catalog au fost recalculate pentru TVA ${nv}%`);
+}
 /* ---------- import PDF ---------- */
 let IMP = [];
 const num2 = s => { s = String(s).trim(); if (s.includes(",") && s.includes(".")) s = s.replace(/,/g, ""); else if (s.includes(",")) s = s.replace(",", "."); return +s; };
@@ -710,10 +722,14 @@ async function importPdf(file) {
     for (let i = 1; i <= pdf.numPages; i++) { const pg = await pdf.getPage(i), tc = await pg.getTextContent(), rows = {}; tc.items.forEach(it => { const y = Math.round(it.transform[5] / 3); (rows[y] = rows[y] || []).push(it); }); Object.keys(rows).sort((a, b) => b - a).forEach(y => lines.push(rows[y].sort((a, b) => a.transform[4] - b.transform[4]).map(x => x.str).join(" ").replace(/\s+/g, " ").trim())); }
     const full = lines.join("\n"), noVat = /TVA/i.test(full), vat = 1 + S().tva / 100, items = []; let last = null;
     const re = /^(\d{1,3})\s+(.+?)\s+(BUC|SET|KG|ML|M|PAC|PER|BUC\.)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)(?:\s+([\d.,]+))?$/i;
-    for (const l of lines) { const m = l.match(re); if (m) { last = { name: m[2], um: m[3], q: num2(m[4]), unit: num2(m[5]) }; items.push(last); } else if (last && l && !/^(Total|Greutate|Intocmit|TOTAL)/i.test(l) && !/\d+\.\d{2}\s*$/.test(l) && !/RON|TOTAL|Kg\b/i.test(l) && /[a-z]{3}/i.test(l) && l.length < 60) { last.name += " " + l; last = null; } }
+    const aprox = (a, b) => Math.abs(a - b) <= Math.max(0.05, 0.02 * Math.abs(b));
+    for (const l of lines) { const m = l.match(re); if (m) { const q = num2(m[4]), unit = num2(m[5]), c6 = num2(m[6]), c7 = m[7] != null ? num2(m[7]) : null;
+        // coloana 6 = cant × preț unitar → prețul e fără TVA dacă a 7-a e TVA-ul (sau totalul cu TVA); altfel regula veche
+        const net = aprox(c6, q * unit) && c7 != null && (aprox(c7, c6 * (vat - 1)) || aprox(c7, c6 * vat)) ? true : aprox(c6, q * unit * vat) ? false : null;
+        last = { name: m[2], um: m[3], q, unit, net }; items.push(last); } else if (last && l && !/^(Total|Greutate|Intocmit|TOTAL)/i.test(l) && !/\d+\.\d{2}\s*$/.test(l) && !/RON|TOTAL|Kg\b/i.test(l) && /[a-z]{3}/i.test(l) && l.length < 60) { last.name += " " + l; last = null; } }
     const docNr = (full.match(/Nr\.?\s*Comanda\s*:?\s*(\S+)/i) || [])[1] || file.name;
-    IMP = items.map(it => { const pr = noVat ? it.unit * vat : it.unit; const t = mapItem(it.name, pr); return { ...it, pr, ...t, on: !!t.target }; });
-    out.innerHTML = IMP.length ? `<p>Document: <b>${esc(docNr)}</b> · ${IMP.length} poziții · prețuri ${noVat ? "fără TVA (se adaugă " + S().tva + "%)" : "cu TVA"}</p><div class="scroll"><table class="stack"><thead><tr><th>Aplică</th><th>Poziție document</th><th>Se potrivește cu</th><th class="n">Preț vechi</th><th class="n">Preț nou</th></tr></thead><tbody>${IMP.map((x, i) => `<tr><td><input type="checkbox" data-impi="${i}" ${x.on ? "checked" : ""} style="width:22px;height:22px" aria-label="Aplică"></td><td>${esc(x.name)}</td><td>${esc(x.label || "produs nou (feronerie)")}</td><td class="n">${x.old != null ? lei(x.old) : "–"}</td><td class="n">${lei(x.newPrice)}</td></tr>`).join("")}</tbody></table></div><div class="bar"><button class="pri" data-imp="1">Aplică prețurile selectate</button></div>` : `<div class="warn">Nu am găsit poziții de produs în acest PDF. Trimite-mi documentul în Claude și adaug formatul.</div>`;
+    IMP = items.map(it => { const pr = (it.net ?? noVat) ? it.unit * vat : it.unit; const t = mapItem(it.name, pr); return { ...it, pr, ...t, on: !!t.target }; });
+    out.innerHTML = IMP.length ? `<p>Document: <b>${esc(docNr)}</b> · ${IMP.length} poziții · prețuri ${items.some(x => x.net != null) ? "recunoscute pe fiecare rând din coloanele documentului (fără TVA → se adaugă " + S().tva + "%)" : noVat ? "fără TVA (se adaugă " + S().tva + "%)" : "cu TVA"}</p><div class="scroll"><table class="stack"><thead><tr><th>Aplică</th><th>Poziție document</th><th>Se potrivește cu</th><th class="n">Preț vechi</th><th class="n">Preț nou</th></tr></thead><tbody>${IMP.map((x, i) => `<tr><td><input type="checkbox" data-impi="${i}" ${x.on ? "checked" : ""} style="width:22px;height:22px" aria-label="Aplică"></td><td>${esc(x.name)}</td><td>${esc(x.label || "produs nou (feronerie)")}</td><td class="n">${x.old != null ? lei(x.old) : "–"}</td><td class="n">${lei(x.newPrice)}</td></tr>`).join("")}</tbody></table></div><div class="bar"><button class="pri" data-imp="1">Aplică prețurile selectate</button></div>` : `<div class="warn">Nu am găsit poziții de produs în acest PDF. Trimite-mi documentul în Claude și adaug formatul.</div>`;
     IMP.src = `Import ${docNr} ${today()}`;
     out.addEventListener("change", ev => { const i = ev.target.dataset.impi; if (i != null) IMP[+i].on = ev.target.checked; });
   } catch (e) { out.innerHTML = `<div class="warn">Nu am putut citi PDF-ul (${esc(e.message || e)}).</div>`; }
@@ -747,7 +763,7 @@ async function restore(file) { try { const j = JSON.parse(await file.text()); if
   else deepMerge(ST, freshState());
   if (!ST.models) ST.models = [];
   // feroneria nouă din aplicație ajunge și în catalogul salvat (fără să schimbe prețurile existente)
-  for (const h of D.hw) { const x = ST.catalog.hw.find(y => y.id === h.id); if (!x) ST.catalog.hw.push(clone(h)); else if (h.kgPair && x.kgPair == null) { x.kgPair = h.kgPair; x.M = h.M; if (/^Balama reglabilă 25-/.test(x.name)) x.name = h.name; } }
+  for (const h of D.hw) { const x = ST.catalog.hw.find(y => y.id === h.id); if (!x) ST.catalog.hw.push(clone(h)); else { if (h.kgPair && x.kgPair == null) { x.kgPair = h.kgPair; x.M = h.M; if (/^Balama reglabilă 25-/.test(x.name)) x.name = h.name; } if (h.inc && x.inc == null) { x.inc = clone(h.inc); if (/\(2 cărucioare \+ accesorii\)/.test(x.name)) x.name = h.name; } } }
   await mergeLibrary();
   await loadFiles(curP());
   save(); route();

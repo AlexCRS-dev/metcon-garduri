@@ -148,10 +148,14 @@ describe("Autoportantă: valori implicite și cărucioare (DECIZII AP-2)", () =>
     const b = build(el("autoportanta", { ...baza, coada: 1275, cC: 1300 }));
     assert.match(b.warn.join(" "), /Coada e prea scurtă/);
   });
-  test("feroneria completă: șină, capace, rolă de capăt, primitor, ghidaj, opritor, cremaliera clientului", () => {
+  test("kitul Stift 25-240/XS are cărucioarele, rola de capăt, primitorul și capacul; șina, ghidajul și opritorul se adaugă separat", () => {
     const h = build(FAMILIA.autoportanta).hw;
-    for (const id of ["25-240/XS/KIT", "25-230/XS", "CAPAC-SINA", "ROLA-CAPAT", "PRIMITOR", "GHIDAJ-SUS", "25-286", "CREMALIERA-CLIENT"]) assert.ok(h[id] > 0, id);
-    assert.equal(h["CAPAC-SINA"], 2); assert.equal(h["PRELUNGIRE-SINA"], undefined);
+    for (const id of ["25-240/XS/KIT", "25-230/XS", "GHIDAJ-SUS", "25-286", "CREMALIERA-CLIENT"]) assert.ok(h[id] > 0, id);
+    for (const id of ["CAPAC-SINA", "ROLA-CAPAT", "PRIMITOR", "PRELUNGIRE-SINA"]) assert.equal(h[id], undefined, id);
+  });
+  test("kit fără listă de conținut: rola, primitorul și capacele se adaugă separat", () => {
+    const h = build({ ...FAMILIA.autoportanta, kit: "25-240/S/KIT" }).hw;
+    for (const id of ["ROLA-CAPAT", "PRIMITOR"]) assert.equal(h[id], 1, id); assert.equal(h["CAPAC-SINA"], 2);
   });
   test("ramă prea joasă sau prea multe panouri: elementul se oprește", () => {
     assert.ok(build(el("autoportanta", { ...baza, car: 1500 })).blocked);

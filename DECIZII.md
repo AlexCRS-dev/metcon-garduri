@@ -142,3 +142,41 @@ Când o decizie contrazice CLAUDE.md, decizia de aici e cea valabilă.
     - racla: prinderi goale → 4, cu avertisment (R-1); bucăți identice rotunjite la întreg (T-8).
   - Rămân cu selectorul „— fără —”, care e deja o bifă: balama, pivot, opritor central, broască, mâner, capac, automatizare.
   - **Făcut în 1.0.11:** tencuiala decorativă pe proiect (R-5), capacele bătutei ca piese, profilul bătutei implicit ca rama. **Încă de făcut:** biblioteca largă de profile (pentru bătută și peste tot).
+
+## Răspunsuri la chestionar (28.12.2026)
+
+**Autoportantă**
+- **Kitul Stift 25-240/XS/KIT** conține: 2 cărucioare 25-240/XS, rolă (rulment) de capăt 25-292/XS, primitorul (opritor XS 25-296/XS) și capacul de capăt de șină 25-297/XS. **Șina 25-230/XS se cumpără separat.** Ghidajul de sus și opritorul 25-286 nu sunt în kit. (Conținut confirmat pe stift.ro, pagina kitului; prețuri pe site la 28.12.2026: kit 604,93, cărucior 242,74, șină 806,50, opritor 25-286 31,21 lei. În catalogul aplicației rămân prețurile din oferta Stift a lui Alex, care sunt mai mici.)
+- **Distanța căruciorului 1 de marginea luminii și distanța D până la capătul șinei:** Alex nu le știe exact; pe stift.ro nu există instrucțiuni de montaj. Rămân provizoriu **100 mm** și **150 mm** (ordinul de mărime din manualele altor producători, ex. Tousek: 125–150 mm). **De cerut de la Stift.**
+- **Balamalele:** se păstrează pragurile prudente (M16 150 / M18 200 / M20 300 / M24 450 kg pe pereche).
+
+**Secțiunea „Model” (prioritatea 1)**
+- **Sursa implicită** la un element nou: **galeria mea** (cele 50 de modele + cele adăugate).
+- **Model generat:** pe lângă valuri și fante, se adaugă **fante cu capete rotunde**.
+- Un model generat **se salvează automat în galerie**.
+- **Aplicarea pe mai multe panouri** (continuu peste panouri sau pe fiecare panou) **se alege la fiecare element**.
+
+**Racle pe teren în pantă**
+- Variante folosite: **racle drepte la cote diferite de soclu** (treapta la stâlp) și **racle înclinate**.
+- Panta se dă ca **diferență de cotă în mm** între capetele raclei.
+
+**Profile:** biblioteca are țeavă pătrată, rectangulară, rotundă, cornier, platbandă, U / UPN și bară plină. **Prețul se ține pe bară.**
+
+**Poartă culisantă pe roți:** se face rar. Șina e de obicei **din cornier**; roțile trebuie să se potrivească atât pentru varianta cu șina îngropată, cât și pentru varianta cu roțile complet în afara cadrului porții.
+
+**Scări și balustrade**
+- Tipuri de scări, în ordinea de implementare: **dreaptă**, **în L cu podest**, **scară de intrare / terasă (2–6 trepte)**.
+- Trepte: tablă striată, tablă decupată laser, tavă pentru lemn / piatră, lemn sau sticlă pe console, tablă îndoită la terți.
+- Vanguri: țeavă rectangulară, UPN, platbandă. **Laserul de tablă taie până la 20 mm oțel carbon** (vangul zig-zag e posibil).
+- Balustrade: bare verticale și panou de tablă decupată; mână curentă din țeavă rectangulară; stâlpii prinși pe placă deasupra, lateral, sudați pe vang sau încastrați în beton. **Balustrada e și element separat** (balcon, terasă).
+- Alex a cerut o **fișă cu rubrici de măsurat la client pentru scară** (`docs/fisa-masuratori-scara.html`).
+
+**Ofertă și catalog**
+- Proformele Stift au **ambele coloane** (fără TVA și cu TVA).
+- **La schimbarea TVA-ului în Setări, prețurile din catalog se recalculează automat.**
+
+**Cont și publicare**
+- Firestore: Alex vrea **ghid pas cu pas**.
+- Logarea cu Google: **acum** (după ce Alex face pașii din consola Firebase).
+- Play Store: **nu există încă cont de dezvoltator**.
+- Release-urile vechi stricate v1.0.0 și v1.0.2: **se șterg** (acord Alex, 28.12.2026).
