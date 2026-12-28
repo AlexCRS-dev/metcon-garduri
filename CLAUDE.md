@@ -7,7 +7,7 @@ Ultima actualizare: 20.12.2026 (după montajul comenzii „Familia …”).
 - **Alex (Cristian Alexandru)**, Metcon Geoned SRL, brand METCON STEEL GROUP, hală în Câmpineanca (Vrancea).
 - Face garduri, porți, balustrade. Are laser de tablă și laser de țeavă (TubePro, nesting în Tubest) și fierăstrău cu bandă.
 - Nu are abkant.
-- Furnizor principal: **Stift Focșani** (alternativă MatHaus). Are stoc de tablă 2 mm, 1250×2500.
+- Furnizor principal: **Stift Focșani** (alternativă MatHaus). **Baduc** (baduc.ro) e preț de referință pentru țeavă: lei/m cu TVA, ×6 pentru bară; în catalog, coloana „Baduc (referință)” (citit la 29.12.2026). Are stoc de tablă 2 mm, 1250×2500.
 - **Ce vrea de la aplicație:** proiectul de la client până la atelier, automatizat:
   - preluare client și ofertă (50% avans / 50% la livrare, fără text de garanție);
   - costuri interne;
