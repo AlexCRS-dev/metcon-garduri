@@ -119,3 +119,19 @@ describe("Racla: lumina sus / jos și cursa prinderii (27–39 mm cu țevi de 23
   test("stâlpi în cumpănă: fără avertisment", () => assert.doesNotMatch(build(el("racla", { L: 1700, Lj: 1710, decor: 6 })).warn.join(" "), /strâmbi/));
   test("diferență prea mare între sus și jos: avertisment", () => assert.match(build(el("racla", { L: 1700, Lj: 1740, decor: 6 })).warn.join(" "), /strâmbi/));
 });
+
+describe("Balamale după greutatea canatului (DECIZII B-3)", () => {
+  test("Familia batantă: canat ~sub 200 kg, M18 ajunge, fără avertisment de prag", () => {
+    const b = build(el("batanta2", { L: 3600, decor: 7, H: 1650, ax: 490 }));
+    assert.ok(b.kgCanat > 30 && b.kgCanat < 200, String(b.kgCanat)); assert.doesNotMatch(b.warn.join(" "), /pragul balamalei/);
+  });
+  test("balama M16 pe un canat greu: avertisment cu propunere", () => {
+    const b = build(el("batanta1", { L: 2200, H: 2000, prof: "80x80x4", balama: "25-314", mat: "3-S235", decor: 6 }));
+    assert.match(b.warn.join(" "), /pragul balamalei alese \(150 kg/); assert.match(b.warn.join(" "), /Propunere: M/);
+  });
+  test("canat peste 2 m: avertisment pentru balamaua de sus", () => assert.match(build(el("batanta1", { L: 2600, decor: 6 })).warn.join(" "), /Canat lat/));
+  test("balama sus și jos: 2 balamale pe canat, fără pivot", () => {
+    const b = build(el("batanta2", { tipBal: "balama sus și jos" }));
+    assert.equal(b.hw["25-315"], 4); assert.equal(b.hw["25-330"], undefined); assert.equal(G.fieldOn(el("batanta2", { tipBal: "balama sus și jos" }), "pivot"), false);
+  });
+});

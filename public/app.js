@@ -71,7 +71,9 @@ function compute(p) {
   // coduri piese
   els.forEach((e, i) => e.pieces.forEach((pc, j) => pc.code = `E${i + 1}-${String(j + 1).padStart(2, "0")}`));
   const pieces = els.flatMap(e => e.pieces), byMat = {};
-  pieces.forEach(x => (byMat[x.mat] = byMat[x.mat] || []).push(x));
+  // piese mici (prinderi, capace, plăcuțe) din resturi / stoc: nu cumpără bare și foi întregi (T-9)
+  const MICI = p.pieseMici === "din resturi / stoc", miciTub = MICI ? pieces.filter(x => x.len <= 100) : [];
+  pieces.filter(x => !miciTub.includes(x)).forEach(x => (byMat[x.mat] = byMat[x.mat] || []).push(x));
   const offcuts = C().stock.offcuts || [], cuts = {};
   // după lansare, stocul pe care l-a luat proiectul nu mai e în catalog: se folosește ce s-a rezervat la lansare (T-3)
   const rez = p.prod.consumed ? p.prod.rezervat || { sheets: {}, offcuts: [] } : null;
@@ -87,7 +89,8 @@ function compute(p) {
   });
   parts.forEach((q, k) => { q.code = q.plate ? `L${k + 1}` : `T${k + 1}`; q.cutLen = G.perim(q.out) + q.sl.reduce((a, b) => a + G.perim(b), 0); });
   // nesting pe material
-  const byM = {}; parts.forEach(q => (byM[q.mat] = byM[q.mat] || []).push(q));
+  const miciTabla = MICI ? parts.filter(q => q.plate) : [];
+  const byM = {}; parts.filter(q => !miciTabla.includes(q)).forEach(q => (byM[q.mat] = byM[q.mat] || []).push(q));
   const nests = {};
   for (const m in byM) { const stock = {}; for (const f of C().formats) stock[f.id] = (rez ? rez.sheets : C().stock.sheets)[`${m}|${f.id}`] || 0; nests[m] = G.nest(byM[m], C().formats, stock, s.spacing); }
   // costuri
@@ -108,7 +111,8 @@ function compute(p) {
   const oameniM = posV(s.montaj.oameni, D.settings.montaj.oameni), montaj = p.montaj.incl ? oameniM * montZile * s.cost.omZi : 0;
   const transport = p.transport ?? s.cost.transport;
   const lines = [
-    ["Țeavă", tubeLines.reduce((a, x) => a + x.val, 0)], ["Tablă și plăci", sheetLines.reduce((a, x) => a + x.val, 0)], ["Feronerie și ancore", hwLines.reduce((a, x) => a + x.val, 0)],
+    ["Țeavă", tubeLines.reduce((a, x) => a + x.val, 0)], ["Tablă și plăci", sheetLines.reduce((a, x) => a + x.val, 0)],
+    ...(MICI ? [["Piese mici din resturi / stoc (valoare material)", miciTub.reduce((a, x) => a + x.len / posV(s.bar, D.settings.bar) * ((C().tubes[x.mat] || {}).price || 0), 0) + miciTabla.reduce((a, q) => { const mt = ctx.mat(q.mat) || { t: 2, leiKg: 7 }; return a + q.w * q.h / 1e6 * mt.t * 7.85 * mt.leiKg; }, 0)]] : []), ["Feronerie și ancore", hwLines.reduce((a, x) => a + x.val, 0)],
     ["Consumabile (sârmă, gaz, discuri)", steelKg * s.cost.consumKg], [`Vopsire electrostatică (${nf(paintM2, 1)} m²)`, paintM2 * s.cost.vopsireM2],
     [`Debitare laser (${nf(laserM, 0)} m)`, laserM * s.cost.laserM], [`Manoperă atelier (${nf(labDays, 1)} om-zile)`, labDays * s.cost.omZi],
     [`Montaj (${pl(oameniM, "om", "oameni")} × ${pl(montZile, "zi", "zile")})`, montaj], ["Transport", transport]];
@@ -228,6 +232,7 @@ function vConfig() {
    <div class="grid">${T[e.t].f.map(f => field(i, e, f, b)).join("")}</div>
    <div class="res" id="res${i}">${resLine(b)}</div><div id="warn${i}">${b.warn.map(w => `<div class="warn">${esc(w)}</div>`).join("")}</div></div>`; }).join("") || `<div class="card empty">Proiectul nu are încă elemente. Alege mai sus ce vrei să calculezi.</div>`}
   <div class="card"><h3>Montaj, transport și preț</h3><div class="grid">
+   <div class="f"><label for="pmici">Piese mici (prinderi, capace, plăcuțe)</label><select id="pmici" data-p="pieseMici">${["de cumpărat", "din resturi / stoc"].map(o => `<option ${(p.pieseMici || "de cumpărat") === o ? "selected" : ""}>${o}</option>`).join("")}</select></div>
    <div class="f"><label for="tenc">Tencuiala decorativă pe stâlpi</label><select id="tenc" data-p="tencuiala">${TENC.map(o => `<option ${(p.tencuiala || TENC[0]) === o ? "selected" : ""}>${o}</option>`).join("")}</select></div>
    <div class="f chk"><input type="checkbox" id="mInc" data-p="montaj.incl" ${p.montaj.incl ? "checked" : ""}><label for="mInc">Montaj inclus</label></div>
    <div class="f"><label for="mZ">Zile montaj (${S().montaj.oameni} oameni)</label><input type="number" step="0.5" id="mZ" data-p="montaj.zile" value="${p.montaj.zile ?? ""}" placeholder="auto: ${R.montZile}"></div>
@@ -607,7 +612,7 @@ document.addEventListener("change", e => {
   if (t.dataset.e != null && t.tagName === "SELECT") { compute(curP()); render(); }
   if (t.dataset.lib != null) { const e2 = curP().els[+t.dataset.lib], m = ST.models.find(x => x.id === t.value); e2.lib = t.value || null;
     applyModel(e2, m); save(); compute(curP()); render(); return; }
-  if (t.dataset.p === "tencuiala") render();
+  if (t.dataset.p === "tencuiala" || t.dataset.p === "pieseMici") render();
   if (t.dataset.p === "status") { const p = curP(); if (["montat", "încasat"].includes(t.value) && !p.prod.learned) { learn(p); p.prod.learned = true; } save(); }
   if (t.dataset.p === "clientName") { const p = curP(), v = t.value.trim(); if (v && !ST.clients.some(c => c.name === v)) { const c = { id: uid(), name: v }; ST.clients.push(c); p.clientId = c.id; save(); toast("Client nou adăugat: " + v); } }
   if (t.dataset.s || t.dataset.c) { if (curP()) try { compute(curP()); } catch (err) { console.error(err); } }
@@ -742,7 +747,7 @@ async function restore(file) { try { const j = JSON.parse(await file.text()); if
   else deepMerge(ST, freshState());
   if (!ST.models) ST.models = [];
   // feroneria nouă din aplicație ajunge și în catalogul salvat (fără să schimbe prețurile existente)
-  for (const h of D.hw) if (!ST.catalog.hw.some(x => x.id === h.id)) ST.catalog.hw.push(clone(h));
+  for (const h of D.hw) { const x = ST.catalog.hw.find(y => y.id === h.id); if (!x) ST.catalog.hw.push(clone(h)); else if (h.kgPair && x.kgPair == null) { x.kgPair = h.kgPair; x.M = h.M; if (/^Balama reglabilă 25-/.test(x.name)) x.name = h.name; } }
   await mergeLibrary();
   await loadFiles(curP());
   save(); route();
