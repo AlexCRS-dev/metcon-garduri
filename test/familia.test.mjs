@@ -159,16 +159,15 @@ describe("Robustețe la câmpuri goale sau 0", () => {
       assert.equal(ruleazaCuLimita(`S.fante.pitch = ${v}; const e = { ...G.defs("racla"), model: "fante" }; ${calcCompletEl}`), true);
     });
   }
-  test("gard pe stâlpi: interax „2” (în timp ce scrii 2000) nu blochează și dă avertisment", () => {
-    assert.equal(ruleazaCuLimita(`const e = { ...G.defs("stalpi"), imax: 2 }; ${calcCompletEl}`), true);
-    const b = build(el("stalpi", { imax: 2 }));
+  // decizie Alex (DECIZII.md, GS-1): interax sub 100 mm sau gol nu se acceptă – elementul se oprește
+  for (const v of [null, 2, 99]) test(`gard pe stâlpi: interax ${v} oprește elementul, cu mesaj`, () => {
+    const b = build(el("stalpi", { imax: v }));
+    assert.ok(b.blocked); assert.equal(b.pieces.length, 0); assert.equal(b.panels.length, 0);
     assert.ok(b.warn.some(w => /interax/i.test(w)), b.warn.join(" | "));
-    assert.ok(b.q <= Math.ceil(10000 / 300), `panouri: ${b.q}`);
   });
-  test("gard pe stâlpi: interax gol dă avertisment și folosește 2000", () => {
-    const b = build(el("stalpi", { imax: null }));
-    assert.ok(b.warn.some(w => /interax/i.test(w)));
-    assert.equal(b.q, 5);
+  test("gard pe stâlpi: interax 100 se acceptă", () => {
+    assert.equal(ruleazaCuLimita(`const e = { ...G.defs("stalpi"), imax: 100 }; ${calcCompletEl}`, 5000), true);
+    const b = build(el("stalpi", { imax: 100 })); assert.ok(!b.blocked); assert.ok(b.q > 0);
   });
   test("setări corecte: fantele și punțile ies la fel ca înainte de protecții", () => {
     const S = setari(), p = build(el("racla", { model: "fante" }), S).panels[0];

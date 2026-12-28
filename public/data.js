@@ -73,7 +73,7 @@ window.MC_DATA = (() => {
   ];
 
   const settings = {
-    firma: "METCON STEEL GROUP", firmaJur: "Metcon Geoned SRL", tel: "0768 556 690", email: "", site: "",
+    firma: "METCON STEEL GROUP", tel: "0768 556 690", email: "", site: "",
     adresa: "Atelier: com. Câmpineanca, jud. Vrancea", certificari: "ISO 9001 · ISO 14001 · ISO 45001", logo: "",
     kerf: 2, bar: 6000, spacing: 10, offcutMin: 500,
     tab: { d: 10, l: 30, first: 30, step: 250, gap: 1 },
@@ -86,7 +86,7 @@ window.MC_DATA = (() => {
     montaj: { oameni: 2, zilePerEl: 0.3 },
     pricing: { mode: "adaos", adaos: 30, m2: { autoportanta: 750, batanta2: 750, batanta1: 750, mica: 750, racla: 650, stalpi: 600 } },
     tva: 21, valab: 15, nextOffer: 269, plata: "50% avans la comandă, 50% în ziua livrării",
-    culoare: "RAL 7016 gri antracit, vopsire electrostatică",
+    culoare: "RAL 7016 gri antracit martelat, vopsire în câmp electrostatic",
   };
 
   return { tubes, mats, formats, hw, settings, kgm, TVA };

@@ -84,12 +84,14 @@ window.MC_GEOM = (() => {
 
   /* ---------- construire element ---------- */
   function build(e, idx, S, ctx) {
-    const g = S.tab.gap, out = { pieces: [], panels: [], plates: [], rects: [], hw: {}, warn: [], name: e.label || TYPES[e.t].name, type: e.t, idx, W: 0, H: 0, yb: 0, q: 1, specs: [] };
+    const g = S.tab.gap, out = { pieces: [], panels: [], plates: [], rects: [], hw: {}, warn: [], diags: [], name: e.label || TYPES[e.t].name, type: e.t, idx, W: 0, H: 0, yb: 0, q: 1, specs: [] };
     const pc = (mat, len, lab, cut, q = 1) => { for (let i = 0; i < q; i++) out.pieces.push({ mat, len: Math.round(len), lab, cut, el: idx }); };
     const hw = (id, q) => { if (id && id !== "-" && q > 0) out.hw[id] = (out.hw[id] || 0) + q; };
     const R = (x, y, w, h) => out.rects.push([x, y, w, h]);
     const P = (nm, bx, by, w, h, o = {}) => out.panels.push({ nm, bx, by, w: Math.floor(w), h: Math.floor(h), mat: e.mat, model: e.model, el: idx, dxf: e.dxf, dxfMode: e.dxfMode, dxfFit: e.dxfFit, ...o });
     const anc = (k, q) => hw("FBN-M10", (S.ancPer[k] || 0) * q);
+    // diagonala de verificare la asamblare: exterior, colț la colț (regula: diferență maximă 2 mm)
+    const DG = (nm, w, h, q = 1) => out.diags.push({ nm, w: Math.round(w), h: Math.round(h), d: Math.round(Math.hypot(w, h)), q });
     const short = TYPES[e.t].short;
     const gateCommon = (T, H, ax) => ({ low: ax - T / 2 - T, up: H - T - (ax + T / 2) });
     const travWarn = (T, H) => { const r = travRange(T, H); out.blocked = true; out.warn.push(r.max >= r.min
@@ -108,7 +110,7 @@ window.MC_GEOM = (() => {
       const bt1 = !two && onBat(e);
       const W = two ? Math.floor((lum - 2 * e.jb - e.jm) / 2) : Math.floor(bt1 ? lum - e.jb - e.bat - e.jbat : lum - e.jb - e.jinch), H = +e.H, ax = +e.ax, { low, up } = gateCommon(T, H, ax);
       const n = two ? 2 : 1, tr = hasTrav(e), bad = tr && !travOk(T, H, ax), pj = pJos(e), bt = !two && onBat(e);
-      if (bad) travWarn(T, H);
+      if (bad) travWarn(T, H); else DG(two ? "canat" : "canat", W, H, n);
       for (let k = 0; k < n; k++) {
         const ox = k * (W + (+e.jm || 0)), s = two ? `${short}${k + 1}` : short;
         R(ox, 0, T, H); R(ox + W - T, 0, T, H); R(ox, 0, W, T); R(ox, H - T, W, T);
@@ -132,7 +134,7 @@ window.MC_GEOM = (() => {
     if (e.t === "mica") {
       const bt = onBat(e), T = td(e.prof).a, W = bt ? e.L - e.decor - e.jb - e.bat - e.jbat : e.L - e.decor - e.jb - e.jinch, H = +e.H, ax = +e.ax, { low, up } = gateCommon(T, H, ax);
       const tr = hasTrav(e), bad = tr && !travOk(T, H, ax), pj = pJos(e);
-      if (bad) travWarn(T, H);
+      if (bad) travWarn(T, H); else DG("canat", W, H);
       R(0, 0, T, H); R(W - T, 0, T, H); R(0, 0, W, T); R(0, H - T, W, T); if (bt) R(W + +e.jbat, 0, +e.bat, H);
       if (!bad) {
         pc(e.prof, H, "PM montant", "45/45", 2); pc(e.prof, W, "PM ramă oriz.", "45/45", 2); if (bt) pc(e.profB, H, "PM bătută", "90/90");
@@ -153,10 +155,11 @@ window.MC_GEOM = (() => {
     }
     if (e.t === "autoportanta") {
       const T = td(e.prof).a, C = +e.L + +e.intr, Lt = C + +e.coada, HF = e.HL - e.car, n = Math.max(1, +e.np), pw = (C - (n + 1) * T) / n;
-      pc(e.prof, Lt, "PA talpă jos", "90/diag."); pc(e.prof, C, "PA ramă sus", "45/90"); pc(e.prof, HF - T, "PA montant față", "45/90"); pc(e.prof, HF - T, "PA montant spate", "90/90");
+      pc(e.prof, Lt, "PA talpă jos", "90/diag."); pc(e.prof, C, "PA ramă sus", "45/45"); pc(e.prof, HF - T, "PA montant față", "45/90"); pc(e.prof, HF - T, "PA montant spate", "45/90");
       pc(e.prof, HF - 2 * T, "PA montant interm.", "90/90", n - 1); pc(e.prof, Math.hypot(+e.coada, HF - T), "PA diagonală coadă", "unghi");
       R(0, 0, Lt, T); R(0, HF - T, C, T); for (let k = 0; k <= n; k++) R(k * (pw + T), T, T, HF - 2 * T);
       out.diag = [[C, HF], [Lt, T]];
+      DG("ramă (lumină + intrare)", C, HF); DG("ochi între montanți", pw, HF - 2 * T, n); DG("coadă", +e.coada, HF); DG("talpă în echer", Lt, HF);
       for (let k = 0; k < n; k++) P(`PA panou ${k + 1}`, T + k * (pw + T) + g, T + g, pw - 2 * g, HF - 2 * T - 2 * g, { nw: +e.v, A: +e.A, lam: 1600, ph: .55 });
       out.W = Lt; out.H = HF; out.yb = +e.car; out.clad = C;
       const kit = ctx.hw(e.kit), sina = ctx.hw(e.sina);
@@ -183,6 +186,7 @@ window.MC_GEOM = (() => {
       R(0, 0, T, H); R(Lr - T, 0, T, H); R(0, 0, Lr, T); R(0, H - T, Lr, T);
       for (let i = 0; i < q; i++) P(`R ${Lr}${q > 1 ? ` (${i + 1}/${q})` : ""}`, T + g, T + g, Lr - 2 * T - 2 * g, H - 2 * T - 2 * g, { nw: +e.v, A: +e.A, lam: Lr * .95, ph: .6, copy: i > 0 });
       for (let i = 0; i < np * q; i++) out.plates.push(plate("Plăcuță prindere", pr.w, pr.h, `${pr.t}-S235`, [[pr.w / 2, pr.holeY, pr.hole / 2]]));
+      DG("ramă", Lr, H, q);
       out.W = Lr; out.H = H; out.q = q; out.yb = +e.soclu + 20; out.soclu = +e.soclu;
       anc("prindere", np * q);
       out.area = (Lr * H * q) / 1e6;
@@ -190,10 +194,9 @@ window.MC_GEOM = (() => {
       out.dimTxt = `aprox. ${Math.round(e.L / 10) * 10} × ${H} mm${q > 1 ? ` / bucată (${q} buc.)` : ""}`;
     }
     if (e.t === "stalpi") {
-      // interax gol / 0 / foarte mic ar da mii de panouri (sau infinit) și ar bloca aplicația
-      const IMIN = 300, imax = +e.imax > 0 ? Math.max(IMIN, +e.imax) : 2000;
-      if (!(+e.imax > 0)) out.warn.push("Completează interaxul maxim – calculul folosește provizoriu 2000 mm.");
-      else if (+e.imax < IMIN) out.warn.push(`Interaxul maxim e prea mic – calculul folosește minimum ${IMIN} mm.`);
+      // interax gol / sub 100 mm nu se acceptă (decizie Alex, 21.12.2026): ar da mii de panouri și ar bloca aplicația
+      const IMIN = 100, imax = +e.imax;
+      if (!(imax >= IMIN)) { out.blocked = true; out.area = 0; out.missing = ["imax"]; out.warn.push(`Interax maxim: minimum ${IMIN} mm. Elementul nu intră în calcul până nu e corectat.`); return out; }
       const T = td(e.prof).a, S2 = td(e.stalp).a, N = Math.max(1, Math.ceil(e.Ltot / imax)), ia = e.Ltot / N, Lp = Math.floor(ia - S2 - 2 * e.jp), H = +e.H;
       const postL = +e.garda + H + 50 + (e.montaj === "îngropat" ? +e.ingr : -(+ctx.matT(e.placaMat)));
       pc(e.stalp, postL, "stâlp", "90/90", N + 1);
@@ -203,6 +206,7 @@ window.MC_GEOM = (() => {
       if (e.montaj !== "îngropat") { const b = +e.placa, h = 25; for (let i = 0; i <= N; i++) out.plates.push(plate("Placă bază stâlp", b, b, e.placaMat, [[h, h, 7], [b - h, h, 7], [h, b - h, 7], [b - h, b - h, 7]])); hw("FBN-M10", 4 * (N + 1)); }
       for (let i = 0; i < 4 * N; i++) out.plates.push(plate("Ureche prindere panou", 40, 60, "4-S235", [[20, 40, 4.5]]));
       hw("SURUB-M8", 4 * N); hw(e.capac, N + 1);
+      DG("ramă panou", Lp, H, N);
       out.W = Lp; out.H = H; out.q = N; out.yb = +e.garda; out.posts = { n: N + 1, w: S2, ia };
       out.area = (e.Ltot * H) / 1e6;
       out.specs = [`${N} panouri × ${Lp} × ${H} mm`, `${N + 1} stâlpi ${e.stalp.replace(/x/g, "×")} mm, ${e.montaj}`, `ramă panou ${e.prof.replace(/x/g, "×")} mm`];
@@ -211,6 +215,9 @@ window.MC_GEOM = (() => {
     const mt = ctx.mat(e.mat);
     if (mt) out.specs.push(`tablă ${mt.t} mm ${mt.grade}, ${e.model === "plin" ? "plină" : e.model === "dxf" ? "decupată laser după model propriu" : "decupată laser – model " + e.model}`);
     out.oameni = +e.oameni || 0; out.zile = +e.zile || 0;
+    // prea multe valuri pe panou: între două valuri trebuie să rămână cel puțin cât o punte
+    const dese = out.panels.filter(p => !p.copy && (p.model || e.model) === "valuri" && p.nw >= 2).map(p => [p, waveLayout(p, S).gap]).filter(([, gp]) => gp < S.wave.bridge);
+    if (dese.length) out.warn.push(`Prea multe valuri pe ${dese.map(([p]) => p.nm).join(", ")}: rămân doar ${Math.max(0, Math.floor(Math.min(...dese.map(([, gp]) => gp))))} mm de tablă între valuri (minimum ${S.wave.bridge} mm). Scade numărul de valuri sau amplitudinea.`);
     if (e.model === "valuri" && out.panels.some(p => p.model === "valuri" && !(p.nw >= 1))) out.warn.push("Un panou cu modelul „valuri” are 0 valuri și iese tablă plină. Pune numărul de valuri sau alege modelul „plin”.");
     return out;
   }
@@ -221,7 +228,9 @@ window.MC_GEOM = (() => {
   }
 
   /* ---------- urechi ---------- */
-  function tabPos(len, S) { const t = S.tab, step = pos(t.step, D.settings.tab.step), body = len - 2 * t.d, last = body - t.first - t.l, n = Math.max(2, Math.ceil((last - t.first) / step) + 1), st = (last - t.first) / (n - 1); return Array.from({ length: n }, (_, k) => t.d + t.first + k * st); }
+  function tabPos(len, S) { const t = S.tab, step = pos(t.step, D.settings.tab.step), body = len - 2 * t.d, last = body - t.first - t.l;
+    if (last < t.first) return [(len - t.l) / 2]; // latură prea scurtă pentru două urechi: una singură, la mijloc
+    const n = Math.max(2, Math.ceil((last - t.first) / step) + 1), st = (last - t.first) / (n - 1); return Array.from({ length: n }, (_, k) => t.d + t.first + k * st); }
   function outline(w, h, S) {
     const d = S.tab.d, L = S.tab.l, p = [[d, d]];
     for (const s of tabPos(w, S)) p.push([s, d], [s, 0], [s + L, 0], [s + L, d]); p.push([w - d, d]);
@@ -233,10 +242,17 @@ window.MC_GEOM = (() => {
   const zone = (p, S, extra = 0) => { const m = S.tab.d + S.wave.edge + extra; return { x0: p.bx + m, x1: p.bx + p.w - m, y0: p.by + m, y1: p.by + p.h - m }; };
 
   /* ---------- modele decupaj (coordonate element) ---------- */
+  // dispunerea valurilor pe un panou: amplitudinea efectivă și tabla rămasă între două valuri vecine
+  function waveLayout(p, S) {
+    const W = S.wave, wm = p.wm || W.wmax, z = zone(p, S), nw = Math.max(0, p.nw | 0), av = z.y1 - z.y0;
+    const A = nw ? Math.min(p.A, Math.max(5, (av / nw - wm - 60) / 2)) : 0, z0 = z.y0 + A + wm / 2, z1 = z.y1 - A - wm / 2;
+    // între centrele a două valuri: pasul, minus cât se apropie din cauza defazajului, minus lățimea fantei la mijloc
+    const gap = nw >= 2 ? (z1 - z0) / nw - 2 * Math.abs(A * Math.sin((p.ph || 0) / 2)) - wm : Infinity;
+    return { W, wm, z, nw, A, z0, z1, gap };
+  }
   function waves(p, S) {
-    const W = S.wave, wm = p.wm || W.wmax, z = zone(p, S), xa = z.x0 + W.wmin / 2 + 1, xb = z.x1 - W.wmin / 2 - 1, nw = Math.max(0, p.nw | 0);
+    const { W, wm, z, nw, A, z0, z1 } = waveLayout(p, S), xa = z.x0 + W.wmin / 2 + 1, xb = z.x1 - W.wmin / 2 - 1, res = [];
     if (!nw || xb - xa < 80) return [];
-    const av = z.y1 - z.y0, A = Math.min(p.A, Math.max(5, (av / nw - wm - 60) / 2)), z0 = z.y0 + A + wm / 2, z1 = z.y1 - A - wm / 2, res = [];
     for (let i = 0; i < nw; i++) {
       const yc = z0 + (i + .5) * (z1 - z0) / nw, ph = p.ph * i, yf = x => yc + A * Math.sin(2 * Math.PI * x / p.lam + ph);
       const wf = x => W.wmin + (wm - W.wmin) * Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, (x - xa) / (xb - xa)))), .7);
@@ -273,7 +289,7 @@ window.MC_GEOM = (() => {
     // umple = scară egală, acoperă toată zona (ce iese din panou se elimină); încadrat = încape tot; întins = scări diferite pe X și Y
     const sx = fit === "întins" ? tw / bw : fit === "umple" ? Math.max(tw / bw, th / bh) : Math.min(tw / bw, th / bh), sy = fit === "întins" ? th / bh : sx;
     const ox = tgt.x0 + (tw - bw * sx) / 2, oy = tgt.y0 + (th - bh * sy) / 2;
-    const z = zone(p, S, -5), res = [];
+    const z = zone(p, S), res = []; // decupajele DXF stau la minimum 45 mm de margine, ca toate decupajele
     for (const s of shapes) { const t = s.map(([x, y]) => [ox + (x - b.x0) * sx, oy + (y - b.y0) * sy]); if (t.every(([x, y]) => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1)) res.push(t); }
     return res;
   }
@@ -289,7 +305,7 @@ window.MC_GEOM = (() => {
 
   /* ---------- optimizare bare (cu resturi din stoc) ---------- */
   function optimize(pieces, S, offcuts = []) {
-    const K = S.kerf, B = S.bar, tooLong = pieces.filter(p => p.len + K > B), ok = pieces.filter(p => p.len + K <= B);
+    const K = Math.max(0, +S.kerf || 0), B = pos(S.bar, D.settings.bar), tooLong = pieces.filter(p => p.len + K > B), ok = pieces.filter(p => p.len + K <= B);
     const oc = offcuts.map((o, i) => ({ len: o.len, oi: i, p: [], free: o.len })).sort((a, b) => a.len - b.len);
     let rest = [];
     for (const p of [...ok].sort((a, b) => b.len - a.len)) { const o = oc.find(o => o.free >= p.len + K); if (o) { o.p.push(p); o.free -= p.len + K; } else rest.push(p); }

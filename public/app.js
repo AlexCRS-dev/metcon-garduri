@@ -55,6 +55,16 @@ function sampleProject() {
 }
 
 /* ================= CALCUL ================= */
+const pl = (n, unu, multe) => `${n} ${n === 1 ? unu : multe}`;
+const posV = (v, d) => (Number.isFinite(+v) && +v > 0 ? +v : d);
+// „decupată laser” doar dacă există decupaje; numește toate modelele folosite (O-3)
+function panouTxt(r) {
+  const nume = { valuri: "valuri", fante: "fante", dxf: "model personalizat" }, ms = new Set();
+  let plin = 0, tot = 0;
+  for (const e of r.els) for (const q of e.panels) { if (q.copy) continue; tot++; if (q.model === "plin" || !(q.sl && q.sl.length)) plin++; else ms.add(nume[q.model] || q.model); }
+  if (!tot || plin === tot) return "plină";
+  return `decupată laser – ${[...ms].join(", ")}${plin ? " (unele panouri pline)" : ""}`;
+}
 let R = null;
 function compute(p) {
   const s = S(), els = p.els.map((e, i) => G.build(e, i, s, ctx));
@@ -63,7 +73,9 @@ function compute(p) {
   const pieces = els.flatMap(e => e.pieces), byMat = {};
   pieces.forEach(x => (byMat[x.mat] = byMat[x.mat] || []).push(x));
   const offcuts = C().stock.offcuts || [], cuts = {};
-  for (const m in byMat) cuts[m] = G.optimize(byMat[m], s, p.prod.consumed ? [] : offcuts.filter(o => o.mat === m));
+  // după lansare, stocul pe care l-a luat proiectul nu mai e în catalog: se folosește ce s-a rezervat la lansare (T-3)
+  const rez = p.prod.consumed ? p.prod.rezervat || { sheets: {}, offcuts: [] } : null;
+  for (const m in byMat) cuts[m] = G.optimize(byMat[m], s, (rez ? rez.offcuts : offcuts).filter(o => o.mat === m));
   // panouri + plăci
   const parts = [];
   els.forEach(e => {
@@ -77,7 +89,7 @@ function compute(p) {
   // nesting pe material
   const byM = {}; parts.forEach(q => (byM[q.mat] = byM[q.mat] || []).push(q));
   const nests = {};
-  for (const m in byM) { const stock = {}; if (!p.prod.consumed) for (const f of C().formats) stock[f.id] = C().stock.sheets[`${m}|${f.id}`] || 0; nests[m] = G.nest(byM[m], C().formats, stock, s.spacing); }
+  for (const m in byM) { const stock = {}; for (const f of C().formats) stock[f.id] = (rez ? rez.sheets : C().stock.sheets)[`${m}|${f.id}`] || 0; nests[m] = G.nest(byM[m], C().formats, stock, s.spacing); }
   // costuri
   const sheetPrice = (m, f) => { const mt = ctx.mat(m) || { t: 2, leiKg: 7 }; return f.w * f.h / 1e6 * mt.t * 7.85 * mt.leiKg; };
   const tubeLines = [], sheetLines = [], hwLines = [];
@@ -93,13 +105,13 @@ function compute(p) {
   const labDays = elLab.reduce((a, b) => a + b, 0);
   const nEl = els.reduce((a, e) => a + (e.blocked ? 0 : e.q || 1), 0);
   const montZile = p.montaj.zile ?? Math.max(0.5, Math.round(nEl * s.montaj.zilePerEl * 2) / 2);
-  const montaj = p.montaj.incl ? s.montaj.oameni * montZile * s.cost.omZi : 0;
+  const oameniM = posV(s.montaj.oameni, D.settings.montaj.oameni), montaj = p.montaj.incl ? oameniM * montZile * s.cost.omZi : 0;
   const transport = p.transport ?? s.cost.transport;
   const lines = [
     ["Țeavă", tubeLines.reduce((a, x) => a + x.val, 0)], ["Tablă și plăci", sheetLines.reduce((a, x) => a + x.val, 0)], ["Feronerie și ancore", hwLines.reduce((a, x) => a + x.val, 0)],
     ["Consumabile (sârmă, gaz, discuri)", steelKg * s.cost.consumKg], [`Vopsire electrostatică (${nf(paintM2, 1)} m²)`, paintM2 * s.cost.vopsireM2],
     [`Debitare laser (${nf(laserM, 0)} m)`, laserM * s.cost.laserM], [`Manoperă atelier (${nf(labDays, 1)} om-zile)`, labDays * s.cost.omZi],
-    [`Montaj (${s.montaj.oameni} oameni × ${montZile} zile)`, montaj], ["Transport", transport]];
+    [`Montaj (${pl(oameniM, "om", "oameni")} × ${pl(montZile, "zi", "zile")})`, montaj], ["Transport", transport]];
   const cost = lines.reduce((a, l) => a + l[1], 0);
   // prețuri
   const mode = p.pricingMode || s.pricing.mode;
@@ -178,7 +190,7 @@ function renderHead() {
    <div class="kpis" id="kpis">${kpis()}</div>`;
 }
 function kpis() { const m2 = R.totalArea ? R.price / R.totalArea : 0, nb = R.tubeLines.reduce((a, x) => a + x.n, 0), ns = R.sheetLines.reduce((a, x) => a + x.n, 0);
-  return [["big", lei(R.price), "preț client (cu TVA)"], ["", lei(R.cost), "cost intern"], [R.profit < 0 ? "bad" : "", lei(R.profit), "profit"], ["", nf(m2) + " lei/m²", `preț pe m² (${nf(R.totalArea, 1)} m²)`], ["", nb + " bare · " + ns + " foi", "de comandat / folosit"], ["", nf(R.steelKg) + " kg", "oțel în produs"]]
+  return [["big", lei(R.price), "preț client (cu TVA)"], ["", lei(R.cost), "cost intern"], [R.profit < 0 ? "bad" : "", lei(R.profit), "profit"], ["", nf(m2) + " lei/m²", `preț pe m² (${nf(R.totalArea, 1)} m²)`], ["", pl(nb, "bară", "bare") + " · " + pl(ns, "foaie", "foi"), "de comandat / folosit"], ["", nf(R.steelKg) + " kg", "oțel în produs"]]
   .map(([c, v, l]) => `<div class="kpi ${c}"><b>${esc(v)}</b><span>${l}</span></div>`).join(""); }
 
 /* ---------- câmpuri ---------- */
@@ -195,7 +207,7 @@ function field(i, e, f) {
   if (kind.startsWith("hw:")) { const cat = kind.slice(3); return `<div class="f"><label for="${id}">${lab}</label><select id="${id}" data-e="${i}" data-k="${k}"><option value="-">— fără —</option>${C().hw.filter(h => h.cat === cat).map(h => `<option value="${esc(h.id)}" ${h.id === v ? "selected" : ""}>${esc(h.name)} · ${nf(h.price, 2)} lei</option>`).join("")}</select></div>`; }
   return `<div class="f"><label for="${id}">${lab}${kind === "mm" ? " (mm)" : ""}</label><input type="number" inputmode="decimal" step="any" id="${id}" data-e="${i}" data-k="${k}" value="${esc(v ?? "")}"></div>`;
 }
-function resLine(b) { if (b.blocked) return `<span><b>Necalculat</b> – completează câmpurile de mai jos</span>`; return `<span>Gabarit: <b>${nf(b.W)} × ${nf(b.H)} mm</b></span><span>Piese țeavă: <b>${b.pieces.length}</b></span><span>Panouri: <b>${b.panels.length}</b> ${[...new Set(b.panels.map(q => q.w + "×" + q.h))].join(", ")}</span>${b.kg ? `<span>Greutate: <b>${nf(b.kg)} kg</b></span>` : ""}<span>Suprafață: <b>${nf(b.area, 2)} m²</b></span><span>Preț în ofertă: <b>${lei(b.price)}</b></span>`; }
+function resLine(b) { if (b.blocked) return `<span><b>Necalculat</b> – completează câmpurile de mai jos</span>`; return `<span>Gabarit: <b>${nf(b.W)} × ${nf(b.H)} mm</b></span><span>Piese țeavă: <b>${b.pieces.length}</b></span><span>Panouri: <b>${b.panels.length}</b> ${[...new Set(b.panels.map(q => q.w + "×" + q.h))].join(", ")}</span>${(b.diags || []).length ? `<span>Diagonale: ${b.diags.map(d => `<b>${d.nm} ${nf(d.d)}</b>`).join(", ")} mm (±2)</span>` : ""}${b.kg ? `<span>Greutate: <b>${nf(b.kg)} kg</b></span>` : ""}<span>Suprafață: <b>${nf(b.area, 2)} m²</b></span><span>Preț în ofertă: <b>${lei(b.price)}</b></span>`; }
 function vConfig() {
   const p = curP();
   return `<div class="card"><h3>Adaugă element</h3><div class="pick">${Object.entries(T).map(([k, t]) => `<button data-add="${k}">+ ${t.name}</button>`).join("")}</div></div>
@@ -241,7 +253,7 @@ function vSheets() {
   h += `<div class="card" style="margin-top:14px"><h3>Piese laser</h3><div class="scroll"><table class="stack"><thead><tr><th>Cod</th><th>Reper</th><th>Material</th><th class="n">Gabarit</th><th class="n">Decupaje</th><th class="n">Tăiere</th></tr></thead><tbody>
    ${R.parts.map(q => `<tr><td><b>${q.code}</b></td><td>E${q.el + 1} · ${esc(q.nm)}</td><td>${esc(matName(q.mat))}</td><td class="n">${q.w} × ${q.h}</td><td class="n">${q.sl.length}</td><td class="n">${nf(q.cutLen / 1000, 2)} m</td></tr>`).join("")}</tbody></table></div></div>
    <div class="bar"><button class="pri" data-dl="pachet">Pachet fabricație (.zip)</button><button data-dl="dxfPan">DXF piese separate</button><button data-dl="dxfFoi">DXF așezare foi</button><button data-dl="dxfAns">DXF vedere ansamblu</button></div>
-   <p class="note">Pentru CypCut: importă „piese separate” dacă faci nesting în CypCut, sau „așezare foi” dacă tai direct foile. Straturi: TAIERE_CONTUR (alb), TAIERE_DECUPAJ (roșu). În Claude descarcă pachetul .zip; DXF-urile separate merg din aplicația de pe Netlify.</p>`;
+   <p class="note">Pentru CypCut: importă „piese separate” dacă faci nesting în CypCut, sau „așezare foi” dacă tai direct foile. Straturi: TAIERE_CONTUR (alb), TAIERE_DECUPAJ (roșu).</p>`;
   return h;
 }
 const matName = id => { const m = ctx.mat(id); return m ? `${m.t} mm ${m.grade}` : id; };
@@ -269,8 +281,8 @@ function offerHTML(p, imgs = {}) {
   const logo = `<img src="${imgs.logo || s.logo || LOGO_DEF}" alt="${esc(s.firma)}" style="height:58px;width:auto;max-width:260px;display:block">`;
   return `<div style="font-family:Barlow,Arial,sans-serif;color:#1d2124;padding:36px 40px;font-size:14px;line-height:1.5">
   <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;border-bottom:4px solid #383e42;padding-bottom:12px">
-   <div>${logo}<div style="font-size:12px;color:#555;margin-top:4px">${esc(s.firmaJur)} · ${esc(s.adresa)}<br>${esc(s.tel)}${s.email ? " · " + esc(s.email) : ""}${s.site ? " · " + esc(s.site) : ""}${s.certificari ? "<br>" + esc(s.certificari) : ""}</div></div>
-   <div style="text-align:right"><div style="font:700 22px 'Barlow Condensed',Arial">OFERTĂ DE PREȚ</div>Nr. ${esc(p.nr)} / ${dt}<br>Valabilă ${s.valab} zile</div></div>
+   <div>${logo}<div style="font-size:12px;color:#555;margin-top:4px">${esc(s.adresa)}<br>${esc(s.tel)}${s.email ? " · " + esc(s.email) : ""}${s.site ? " · " + esc(s.site) : ""}${s.certificari ? "<br>" + esc(s.certificari) : ""}</div></div>
+   <div style="text-align:right"><div style="font:700 22px 'Barlow Condensed',Arial">OFERTĂ DE PREȚ</div>Nr. ${esc(p.nr)} / ${dt}<br>Valabilă ${posV(s.valab, D.settings.valab)} zile</div></div>
   <p style="margin:16px 0 6px">Către: <b>${esc(name)}</b>${p.loc ? ", " + esc(p.loc) : ""}</p>
   <p style="margin:0 0 12px">${esc(p.title || "Execuție și montaj gard și porți metalice")}</p>
   ${groups.porti.length ? `<h3 style="font:700 18px 'Barlow Condensed',Arial;margin:14px 0 4px;color:#383e42">1. Porți</h3><ul style="margin:0;padding-left:18px">${groups.porti.map(li).join("")}</ul>` : ""}
@@ -278,13 +290,13 @@ function offerHTML(p, imgs = {}) {
   <h3 style="font:700 18px 'Barlow Condensed',Arial;margin:16px 0 4px;color:#383e42">Specificații tehnice</h3>
   <ul style="margin:0;padding-left:18px">
    <li><b>Structură:</b> cadru din țeavă rectangulară ${frames.map(f => f.replace(/x/g, "×")).join(", ")} mm, îmbinări sudate</li>
-   <li><b>Panouri:</b> tablă ${mats.join(", ")}, decupată laser${models.includes("valuri") ? " – model valuri" : ""}${models.includes("dxf") ? " – model personalizat" : ""}</li>
+   <li><b>Panouri:</b> tablă ${mats.join(", ")}, ${panouTxt(r)}</li>
    <li><b>Finisaj:</b> ${esc(s.culoare)}</li>
    ${dot.length ? `<li><b>Dotări:</b> ${dot.map(esc).join(", ")}</li>` : ""}
    ${p.els.some(e => e.automat && e.automat !== "fără") ? `<li><b>Automatizare:</b> porțile sunt pregătite pentru automatizare; motoarele și cremaliera nu sunt incluse</li>` : ""}
    ${p.offer.note ? `<li>${esc(p.offer.note)}</li>` : ""}</ul>
   <table style="width:100%;border-collapse:collapse;margin-top:18px;font-size:15px">
-   <tr style="background:#383e42;color:#fff"><td style="padding:8px">Pachet complet</td><td style="padding:8px;text-align:right">${p.montaj.incl ? "execuție, vopsire, transport și montaj" : "execuție, vopsire și transport"}</td></tr>
+   <tr style="background:#383e42;color:#fff"><td style="padding:8px">Pachet complet</td><td style="padding:8px;text-align:right">${["execuție", "vopsire", ...((p.transport ?? S().cost.transport) > 0 ? ["transport"] : []), ...(p.montaj.incl ? ["montaj"] : [])].join(", ").replace(/, ([^,]*)$/, " și $1")}</td></tr>
    <tr><td style="padding:8px;border-bottom:1px solid #ddd">Valoare fără TVA</td><td style="padding:8px;border-bottom:1px solid #ddd;text-align:right">${lei(r.price / tv)}</td></tr>
    <tr><td style="padding:8px;border-bottom:1px solid #ddd">TVA ${s.tva}%</td><td style="padding:8px;border-bottom:1px solid #ddd;text-align:right">${lei(r.price - r.price / tv)}</td></tr>
    <tr><td style="padding:10px 8px;font:700 20px 'Barlow Condensed',Arial">TOTAL GENERAL</td><td style="padding:10px 8px;text-align:right;font:700 24px 'Barlow Condensed',Arial">${lei(r.price)}</td></tr></table>
@@ -315,7 +327,7 @@ function waText(p) {
   return `📄 OFERTĂ DE PREȚ ${p.nr} / ${fdate(p.date)}\n${name ? "Către: " + name + "\n" : ""}\n` +
     (g1.length ? `1. PORȚI\n${g1.map(e => `* ${e.name}: ${e.dimTxt}`).join("\n")}\n\n` : "") +
     (g2.length ? `${g1.length ? 2 : 1}. ÎMPREJMUIRE GARD\n${g2.map(e => `* ${e.name}: ${e.dimTxt}`).join("\n")}\n\n` : "") +
-    `🛠️ SPECIFICAȚII TEHNICE\n* Structură: țeavă rectangulară ${[...new Set(p.els.map(e => e.prof.replace(/x/g, "×")))].join(", ")} mm\n* Panouri: tablă ${[...new Set(p.els.map(e => matName(e.mat)))].join(", ")}, decupată laser\n* Finisaj: ${s.culoare}\n\n` +
+    `🛠️ SPECIFICAȚII TEHNICE\n* Structură: țeavă rectangulară ${[...new Set(p.els.map(e => e.prof.replace(/x/g, "×")))].join(", ")} mm\n* Panouri: tablă ${[...new Set(p.els.map(e => matName(e.mat)))].join(", ")}, ${panouTxt(R)}\n* Finisaj: ${s.culoare}\n\n` +
     `💰 OFERTA FINANCIARĂ\nPachet complet${p.montaj.incl ? " – execuție la cheie, cu montaj" : ""}\nTOTAL GENERAL: ${nf(r.price, 0)} LEI (TVA inclus)\n${p.offer.promo ? p.offer.promo + "\n" : ""}\nPlată: ${s.plata}\nTermen: ${p.offer.termen}\n\n${s.firma} · ${s.tel}`;
 }
 /* ---------- producție ---------- */
@@ -330,8 +342,8 @@ function vProd() {
 /* ---------- comandă ---------- */
 function orderText(p) {
   const by = {}; const add = (sup, t) => (by[sup] = by[sup] || []).push(t);
-  R.tubeLines.filter(t => t.n).forEach(t => add(t.sup, `Țeavă ${t.m.replace(/x/g, "×")} – ${t.n} bare de 6 m`));
-  R.sheetLines.filter(a => !a.stock).forEach(a => add("Stift", `Tablă ${matName(a.m)} ${a.f.id} – ${a.n} foi`));
+  R.tubeLines.filter(t => t.n).forEach(t => add(t.sup, `Țeavă ${t.m.replace(/x/g, "×")} – ${pl(t.n, "bară", "bare")} de ${nf(posV(S().bar, D.settings.bar) / 1000, 1)} m`));
+  R.sheetLines.filter(a => !a.stock).forEach(a => add("Stift", `Tablă ${matName(a.m)} ${a.f.id} – ${pl(a.n, "foaie", "foi")}`));
   R.hwLines.filter(x => x.sup !== "—").forEach(x => add(x.sup, `${x.name} – ${x.q} buc`));
   return Object.entries(by).map(([sup, l]) => `Comandă ${sup} – ${S().firma}\nProiect: ${p.clientName || ""} (oferta ${p.nr})\n${l.map(x => "• " + x).join("\n")}`).join("\n\n");
 }
@@ -353,7 +365,7 @@ function aiPrompt(p) {
     if (e.type === "stalpi") return `${e.q} fence panels ${Math.round(e.W)} × ${Math.round(e.H)} mm between ${el.stalp.replace(/x/g, "×")} mm steel posts`;
     return e.name;
   });
-  return `Edit the FIRST image (real photo of the property). Replace ONLY the existing gates and fence with the exact design shown in the SECOND image (technical front view drawn to scale). Keep everything else identical: house, roof, pillars, plinth, vegetation, road, sky, camera angle and perspective.\n\nDesign to reproduce exactly, from left to right:\n${parts.map((x, i) => `– ${x}.`).join("\n")}\n\nAll infill: ${[...new Set(p.els.map(e => matName(e.mat)))].join(", ")} steel sheet, laser-cut ${p.els.some(e => e.model === "valuri") ? "flowing horizontal wave slots, wider in the middle and tapering to rounded tips, interrupted every ~45 cm by small solid bridges" : "pattern exactly as in the second image"}. Finish: matte ${s.culoare.includes("7016") ? "anthracite RAL 7016" : s.culoare} powder coating on frames and sheet. Daylight visible through the cut-outs.\n\nPhotorealistic architectural photo, natural daylight matching the original, realistic shadows and reflections. Do not add text, logos, people or extra objects. Do not change the number of panels or waves or the proportions.`;
+  return `Edit the FIRST image (real photo of the property). Replace ONLY the existing gates and fence with the exact design shown in the SECOND image (technical front view drawn to scale). Keep everything else identical: house, roof, pillars, plinth, vegetation, road, sky, camera angle and perspective.\n\nDesign to reproduce exactly, from left to right:\n${parts.map((x, i) => `– ${x}.`).join("\n")}\n\nAll infill: ${[...new Set(p.els.map(e => matName(e.mat)))].join(", ")} steel sheet, laser-cut ${p.els.some(e => e.model === "valuri") ? "flowing horizontal wave slots, wider in the middle and tapering to rounded tips, interrupted every ~45 cm by small solid bridges" : "pattern exactly as in the second image"}. Construction details: each sheet sits in the middle of the frame tube depth, held by small welded tabs about every 25 cm, leaving a visible gap of about ${(+S().tab.d || 10) + (+S().tab.gap || 1)} mm between the sheet and the frame all around; the cut-out pattern is interrupted by straight solid steel bridges about 15 mm wide.${p.els.some(e => e.t === "racla") ? " Fence panels are fixed to the masonry pillars with small sliding brackets screwed into the pillars." : ""} Finish: ${/martel/i.test(s.culoare) || /7016/.test(s.culoare) ? "anthracite grey RAL 7016 hammered (martelé) powder coating with a fine silvery texture, not smooth matte, not glossy" : s.culoare + " powder coating"} on frames and sheet. Daylight visible through the cut-outs.\n\nPhotorealistic architectural photo, natural daylight matching the original, realistic shadows and reflections. Do not add text, logos, people or extra objects. Do not change the number of panels or waves or the proportions.`;
 }
 function vRender() {
   const p = curP();
@@ -381,6 +393,7 @@ function vProjects() {
 }
 function newProject(sample) {
   const p = sample ? sampleProject() : { ...sampleProject(), els: [], clientName: "", title: "Gard și porți metalice" };
+  if (!(+S().nextOffer > 0)) S().nextOffer = Math.max(1, ...ST.projects.map(x => +x.nr || 0)) + 1;
   p.nr = S().nextOffer++; ST.projects.push(p); ST.cur = p.id; save(); go("configurator");
 }
 /* ---------- clienți ---------- */
@@ -409,7 +422,7 @@ function vCatalog() {
 /* ---------- setări ---------- */
 function vSettings() {
   const s = S(), num = (pth, lab, val, u = "") => `<div class="f"><label>${lab}${u ? " (" + u + ")" : ""}<input type="number" step="any" data-s="${pth}" value="${esc(val)}"></label></div>`, txt = (pth, lab, val) => `<div class="f"><label>${lab}<input data-s="${pth}" value="${esc(val)}"></label></div>`;
-  return `<div class="card"><h3>Firma (apare pe ofertă)</h3><div class="grid">${txt("firma", "Nume comercial", s.firma)}${txt("firmaJur", "Firma juridică", s.firmaJur)}${txt("tel", "Telefon", s.tel)}${txt("email", "Email", s.email)}${txt("site", "Site", s.site)}${txt("adresa", "Adresă", s.adresa)}${txt("certificari", "Certificări", s.certificari)}${txt("plata", "Condiții de plată", s.plata)}${txt("culoare", "Finisaj implicit", s.culoare)}${num("valab", "Valabilitate ofertă", s.valab, "zile")}${num("nextOffer", "Următorul nr. de ofertă", s.nextOffer)}${num("tva", "TVA", s.tva, "%")}</div>
+  return `<div class="card"><h3>Firma (apare pe ofertă)</h3><div class="grid">${txt("firma", "Nume comercial", s.firma)}${txt("tel", "Telefon", s.tel)}${txt("email", "Email", s.email)}${txt("site", "Site", s.site)}${txt("adresa", "Adresă", s.adresa)}${txt("certificari", "Certificări", s.certificari)}${txt("plata", "Condiții de plată", s.plata)}${txt("culoare", "Finisaj implicit", s.culoare)}${num("valab", "Valabilitate ofertă", s.valab, "zile")}${num("nextOffer", "Următorul nr. de ofertă", s.nextOffer)}${num("tva", "TVA", s.tva, "%")}</div>
    <div class="bar"><label class="btn" for="logoUp">Încarcă logo (PNG/SVG)</label><input type="file" id="logoUp" accept="image/*" hidden>${s.logo ? `<img src="${s.logo}" alt="logo" style="max-height:44px"><button class="sm del" id="logoRm">Scoate logo</button>` : `<img src="${LOGO_DEF}" alt="logo implicit" style="max-height:44px"><span class="note">Logo-ul METCON e pus implicit. Încarcă altul doar dacă vrei să-l schimbi.</span>`}</div></div>
    <div class="card"><h3>Prețuri și adaos</h3><div class="grid"><div class="f"><label>Mod implicit<select data-s="pricing~mode"><option value="adaos" ${s.pricing.mode === "adaos" ? "selected" : ""}>cost + adaos</option><option value="m2" ${s.pricing.mode === "m2" ? "selected" : ""}>preț pe m²</option></select></label></div>${num("pricing~adaos", "Adaos", s.pricing.adaos, "%")}${Object.keys(T).map(k => num("pricing~m2~" + k, "lei/m² – " + T[k].name, s.pricing.m2[k] || 700)).join("")}</div></div>
    <div class="card"><h3>Costuri de execuție</h3><div class="grid">${num("cost~omZi", "Cost om/zi", s.cost.omZi, "lei")}${num("cost~vopsireM2", "Vopsire", s.cost.vopsireM2, "lei/m²")}${num("cost~laserM", "Laser", s.cost.laserM, "lei/m tăiere")}${num("cost~consumKg", "Consumabile", s.cost.consumKg, "lei/kg oțel")}${num("cost~transport", "Transport implicit", s.cost.transport, "lei")}${num("montaj~oameni", "Echipa de montaj", s.montaj.oameni, "oameni")}${num("montaj~zilePerEl", "Montaj", s.montaj.zilePerEl, "zile/element")}
@@ -506,10 +519,11 @@ function fisaHTML(p) {
   for (const m in R.cuts) { const c = pc(m); c.used.forEach(b => rows.push(`<tr><td>${m}</td><td>rest ${b.len}</td><td>${b.p.map(x => `☐ <b>${x.code}</b> ${x.len} mm – ${esc(x.lab)} [${x.cut}]`).join("<br>")}</td><td class="n">${b.free}</td></tr>`)); c.bars.forEach((b, i) => rows.push(`<tr><td>${m}</td><td>bara ${i + 1}</td><td>${b.p.map(x => `☐ <b>${x.code}</b> ${x.len} mm – ${esc(x.lab)} [${x.cut}]`).join("<br>")}</td><td class="n">${b.free}</td></tr>`)); }
   return docWrap(`Fisa productie ${p.nr}`, `<h1>Fișă de producție – oferta ${esc(p.nr)} · ${esc(p.clientName || "")}</h1><p>Tăietură ${S().kerf} mm · colțuri 45° cu lungimi exterioare · resturi peste ${S().offcutMin} mm se păstrează</p><h2>Debitare țeavă</h2><table><tr><th>Profil</th><th>Bara</th><th>Piese</th><th class="n">Rest</th></tr>${rows.join("")}</table>
   <h2>Laser</h2><table><tr><th>Cod</th><th>Piesă</th><th>Material</th><th class="n">Gabarit</th></tr>${R.parts.map(q => `<tr><td>☐ <b>${q.code}</b></td><td>E${q.el + 1} ${esc(q.nm)}</td><td>${esc(matName(q.mat))}</td><td class="n">${q.w}×${q.h}</td></tr>`).join("")}</table>
+  <h2>Verificare diagonale la asamblare</h2><p>Exterior, colț la colț. Colțurile se prind în puncte, se verifică diagonalele (diferență maximă 2 mm), apoi se sudează în cruce.</p><table><tr><th>Element</th><th>Ramă</th><th class="n">Exterior</th><th class="n">Diagonală</th><th>D1 / D2 măsurat</th></tr>${R.els.flatMap((e, i) => (e.diags || []).map(d => `<tr><td>E${i + 1} ${esc(e.name)}</td><td>${esc(d.nm)}${d.q > 1 ? " ×" + d.q : ""}</td><td class="n">${d.w}×${d.h}</td><td class="n"><b>${d.d}</b> mm</td><td>☐ ____ / ____</td></tr>`)).join("")}</table>
   <h2>Feronerie</h2><table>${R.hwLines.map(x => `<tr><td>☐ ${esc(x.name)}</td><td class="n">${x.q} buc</td></tr>`).join("")}</table><div style="margin-top:20px">${frontSVG(R, { print: true })}</div>`);
 }
 function devizHTML(p) { const tv = 1 + S().tva / 100; return docWrap(`Deviz ${p.nr}`, `<h1>Deviz intern – oferta ${esc(p.nr)} · ${esc(p.clientName || "")}</h1><table><tr><th>Poziție</th><th class="n">Fără TVA</th><th class="n">Cu TVA</th></tr>${R.lines.map(l => `<tr><td>${esc(l[0])}</td><td class="n">${lei(l[1] / tv)}</td><td class="n">${lei(l[1])}</td></tr>`).join("")}<tr><th>Cost total</th><th class="n">${lei(R.cost / tv)}</th><th class="n">${lei(R.cost)}</th></tr><tr><th>Preț client</th><th class="n">${lei(R.price / tv)}</th><th class="n">${lei(R.price)}</th></tr><tr><th>Profit</th><th class="n">${lei(R.profit / tv)}</th><th class="n">${lei(R.profit)}</th></tr></table>
- <h2>Materiale</h2><table>${R.tubeLines.map(t => `<tr><td>Țeavă ${t.m}</td><td class="n">${t.n} bare</td><td class="n">${lei(t.val)}</td></tr>`).join("")}${R.sheetLines.map(a => `<tr><td>${esc(matName(a.m))} ${a.f.id}${a.stock ? " (stoc)" : ""}</td><td class="n">${a.n} foi</td><td class="n">${lei(a.val)}</td></tr>`).join("")}${R.hwLines.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${x.q} buc</td><td class="n">${lei(x.val)}</td></tr>`).join("")}</table>`); }
+ <h2>Materiale</h2><table>${R.tubeLines.map(t => `<tr><td>Țeavă ${t.m}</td><td class="n">${pl(t.n, "bară", "bare")}</td><td class="n">${lei(t.val)}</td></tr>`).join("")}${R.sheetLines.map(a => `<tr><td>${esc(matName(a.m))} ${a.f.id}${a.stock ? " (stoc)" : ""}</td><td class="n">${pl(a.n, "foaie", "foi")}</td><td class="n">${lei(a.val)}</td></tr>`).join("")}${R.hwLines.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${x.q} buc</td><td class="n">${lei(x.val)}</td></tr>`).join("")}</table>`); }
 function svgToPng(svg, w) { return new Promise(res => { const img = new Image(), url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })); img.onload = () => { const vb = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/), ar = vb ? vb[2] / vb[1] : .3, c = document.createElement("canvas"); c.width = w; c.height = Math.round(w * ar); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL("image/png")); }; img.onerror = () => res(""); img.src = url; }); }
 async function offerPdf(p) {
   if (!window.html2canvas || !window.jspdf) { toast("Se încarcă modulul PDF – încearcă din nou în câteva secunde"); return; }
@@ -581,7 +595,7 @@ document.addEventListener("change", e => {
   if (t.dataset.e != null && t.tagName === "SELECT") { compute(curP()); render(); }
   if (t.dataset.lib != null) { const e2 = curP().els[+t.dataset.lib], m = ST.models.find(x => x.id === t.value); e2.lib = t.value || null;
     applyModel(e2, m); save(); compute(curP()); render(); return; }
-  if (t.dataset.p === "status") { const p = curP(); if (["montat", "încasat"].includes(t.value)) learn(p); save(); }
+  if (t.dataset.p === "status") { const p = curP(); if (["montat", "încasat"].includes(t.value) && !p.prod.learned) { learn(p); p.prod.learned = true; } save(); }
   if (t.dataset.p === "clientName") { const p = curP(), v = t.value.trim(); if (v && !ST.clients.some(c => c.name === v)) { const c = { id: uid(), name: v }; ST.clients.push(c); p.clientId = c.id; save(); toast("Client nou adăugat: " + v); } }
   if (t.dataset.s || t.dataset.c) { if (curP()) try { compute(curP()); } catch (err) { console.error(err); } }
   if (t.id === "fUp") uploadFiles(t.files, $("fKind").value).then(() => { t.value = ""; });
@@ -637,9 +651,12 @@ addEventListener("hashchange", route);
 
 function learn(p) { const s = S(); p.els.forEach(e => { if (e.oameni && e.zile) { const l = s.learn[e.t] || [e.oameni, e.zile]; s.learn[e.t] = [Math.round((l[0] + e.oameni) / 2 * 10) / 10, Math.round((l[1] + e.zile) / 2 * 100) / 100]; } }); toast("Manopera implicită actualizată din acest proiect"); }
 function consume(p) {
-  compute(p); const c = C();
+  compute(p); const c = C(), rez = { sheets: {}, offcuts: [] };
+  for (const m in R.nests) R.nests[m].sheets.filter(s => s.stock).forEach(s => { const k = `${m}|${s.f.id}`; rez.sheets[k] = (rez.sheets[k] || 0) + 1; });
+  for (const m in R.cuts) R.cuts[m].used.forEach(u => rez.offcuts.push({ mat: m, len: u.len }));
+  p.prod.rezervat = rez;
   for (const m in R.nests) R.nests[m].sheets.filter(s => s.stock).forEach(s => { const k = `${m}|${s.f.id}`; c.stock.sheets[k] = Math.max(0, (c.stock.sheets[k] || 0) - 1); });
-  for (const m in R.cuts) { const cu = R.cuts[m]; cu.used.forEach(u => { const i = c.stock.offcuts.findIndex(o => o.mat === m && o.len === u.len); if (i >= 0) c.stock.offcuts.splice(i, 1); }); [...cu.bars, ...cu.used].forEach(b => { if (b.free >= S().offcutMin) c.stock.offcuts.push({ mat: m, len: b.free, src: `oferta ${p.nr}` }); }); }
+  for (const m in R.cuts) { const cu = R.cuts[m]; cu.used.forEach(u => { const i = c.stock.offcuts.findIndex(o => o.mat === m && o.len === u.len); if (i >= 0) c.stock.offcuts.splice(i, 1); }); [...cu.bars, ...cu.used].forEach(b => { if (b.free >= (+S().offcutMin > 0 ? +S().offcutMin : 300)) c.stock.offcuts.push({ mat: m, len: b.free, src: `oferta ${p.nr}` }); }); }
   p.prod.consumed = true; if (STATUS.indexOf(p.status) < 3) p.status = "în producție"; save(); render(); toast("Stoc actualizat, resturile au fost salvate");
 }
 /* ---------- fișiere ---------- */
