@@ -9,6 +9,12 @@
   "CapacitorUpdater": {
    "autoUpdate": false,
    "appReadyTimeout": 15000
+  },
+  "FirebaseAuthentication": {
+   "skipNativeAuth": true,
+   "providers": [
+    "google.com"
+   ]
   }
  }
 }

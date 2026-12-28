@@ -8,5 +8,5 @@ export default defineConfig(({ mode }) => ({
   base: "./",
   define: { __APP_VERSION__: JSON.stringify(pkg.version), __NATIVE_VERSION__: JSON.stringify(pkg.nativeVersion || 1) },
   build: { outDir: mode === "mock" ? "dist-mock" : "dist", emptyOutDir: true, chunkSizeWarningLimit: 2000 },
-  resolve: mode === "mock" ? { alias: { "firebase/app": m("app.js"), "firebase/auth": m("auth.js"), "firebase/firestore": m("firestore.js") } } : {},
+  resolve: mode === "mock" ? { alias: { "firebase/app": m("app.js"), "firebase/auth": m("auth.js"), "firebase/firestore": m("firestore.js"), "@capacitor-firebase/authentication": m("fbauth.js") } } : {},
 }));
